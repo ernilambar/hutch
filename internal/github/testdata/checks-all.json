@@ -1,0 +1,4 @@
+[
+  {"name": "test", "state": "FAILURE", "bucket": "fail", "link": "https://example.com/run/1"},
+  {"name": "lint", "state": "SUCCESS", "bucket": "pass", "link": "https://example.com/run/2"}
+]

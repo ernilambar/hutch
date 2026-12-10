@@ -1,0 +1,21 @@
+package github
+
+import (
+	"github.com/ernilambar/tern/internal/gitx"
+	"github.com/ernilambar/tern/internal/ref"
+	"github.com/ernilambar/tern/internal/repo"
+)
+
+// Model is everything collected about a pull request for the review bundle.
+type Model struct {
+	Repository  ref.Repository
+	PR          PullRequest
+	Checks      Checks
+	Issues      []Issue
+	Discussion  Discussion
+	Conventions gitx.Conventions
+	Files       []gitx.File
+	Clone       repo.Clone
+	// Notes holds non-fatal problems, such as an unreadable linked issue.
+	Notes []string
+}

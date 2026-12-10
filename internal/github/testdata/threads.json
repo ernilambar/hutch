@@ -1,0 +1,25 @@
+{
+  "data": {
+    "repository": {
+      "pullRequest": {
+        "reviewThreads": {
+          "pageInfo": {"hasNextPage": false},
+          "nodes": [
+            {
+              "isResolved": false,
+              "isOutdated": false,
+              "path": "internal/x.go",
+              "line": 4,
+              "comments": {
+                "pageInfo": {"hasNextPage": false},
+                "nodes": [
+                  {"author": {"login": "carol"}, "body": "nit", "createdAt": "2026-01-04T00:00:00Z"}
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

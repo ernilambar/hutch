@@ -1,0 +1,23 @@
+{
+  "title": "Add widgets",
+  "body": "Fixes #45\n\nCloses other/repo#46\nResolves #45\nFixes nope#bad",
+  "author": {"login": "someone"},
+  "state": "OPEN",
+  "isDraft": false,
+  "mergeable": "MERGEABLE",
+  "mergeStateStatus": "CLEAN",
+  "baseRefName": "main",
+  "headRefName": "feature",
+  "headRefOid": "0123456789abcdef0123456789abcdef01234567",
+  "additions": 12,
+  "deletions": 3,
+  "changedFiles": 2,
+  "closingIssuesReferences": [
+    {"number": 45, "title": "Widget bug", "repository": {"nameWithOwner": "owner/repo"}}
+  ],
+  "latestReviews": [
+    {"author": {"login": "reviewer"}, "state": "APPROVED", "body": "Looks good", "submittedAt": "2026-01-01T00:00:00Z"}
+  ],
+  "labels": [{"name": "bug"}],
+  "isCrossRepository": false
+}

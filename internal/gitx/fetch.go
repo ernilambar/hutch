@@ -1,0 +1,83 @@
+// Package gitx runs the git commands that read a pull request's commits.
+package gitx
+
+import (
+	"context"
+	"errors"
+	"strconv"
+
+	"github.com/ernilambar/tern/internal/app"
+	"github.com/ernilambar/tern/internal/run"
+)
+
+// ErrHeadMissing means the fetched objects do not contain the pull request
+// head commit, usually because the pull request was updated after the metadata
+// was read.
+var ErrHeadMissing = errors.New("pull request head commit is missing")
+
+// Refs are the fetched refs for a pull request.
+type Refs struct {
+	// Base is the fetched ref holding the base branch.
+	Base string
+	// Head is the commit to review.
+	Head string
+	// Remote is the remote the refs were fetched from.
+	Remote string
+}
+
+// Fetch fetches the base branch and the pull request head into dedicated refs
+// and verifies that headOID is present. It never moves HEAD or FETCH_HEAD and
+// never touches the working tree.
+func Fetch(ctx context.Context, runner run.Runner, dir, remote string, number int, base, headOID string) (Refs, error) {
+	baseRef := app.RefNamespace + "base/" + base
+	headRef := app.RefNamespace + "pr/" + strconv.Itoa(number) + "/" + shortOID(headOID)
+	prRef := "refs/pull/" + strconv.Itoa(number) + "/head"
+
+	args := []string{"fetch", remote,
+		"+refs/heads/" + base + ":" + baseRef,
+		"+" + prRef + ":" + headRef,
+	}
+	result, err := runner.Run(ctx, dir, "git", args...)
+	if err != nil {
+		return Refs{}, err
+	}
+	if result.ExitCode != 0 {
+		return Refs{}, run.Fail("git", args, result)
+	}
+
+	check := []string{"cat-file", "-e", headOID + "^{commit}"}
+	exists, err := runner.Run(ctx, dir, "git", check...)
+	if err != nil {
+		return Refs{}, err
+	}
+	if exists.ExitCode != 0 {
+		return Refs{}, ErrHeadMissing
+	}
+	return Refs{Base: baseRef, Head: headOID, Remote: remote}, nil
+}
+
+// FetchOrRefresh fetches the refs. When headOID is not present it calls
+// refresh once to re-read the pull request metadata and fetches again with the
+// new head, so a pull request pushed to during collection still resolves.
+func FetchOrRefresh(ctx context.Context, runner run.Runner, dir, remote string, number int, base, headOID string, refresh func() (string, error)) (Refs, error) {
+	refs, err := Fetch(ctx, runner, dir, remote, number, base, headOID)
+	if !errors.Is(err, ErrHeadMissing) {
+		return refs, err
+	}
+	head, err := refresh()
+	if err != nil {
+		return Refs{}, err
+	}
+	if head == "" || head == headOID {
+		return Refs{}, ErrHeadMissing
+	}
+	return Fetch(ctx, runner, dir, remote, number, base, head)
+}
+
+// shortOID returns the first seven characters of a commit id.
+func shortOID(oid string) string {
+	if len(oid) <= 7 {
+		return oid
+	}
+	return oid[:7]
+}

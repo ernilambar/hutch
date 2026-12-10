@@ -1,0 +1,274 @@
+// Package github collects pull request data through gh.
+package github
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/ernilambar/tern/internal/exit"
+	"github.com/ernilambar/tern/internal/ref"
+	"github.com/ernilambar/tern/internal/run"
+)
+
+// Client fetches GitHub data for one repository.
+type Client struct {
+	Runner run.Runner
+	Repo   ref.Repository
+	// Dir is the local clone used for git-side validation.
+	Dir string
+}
+
+// User is a GitHub login.
+type User struct {
+	Login string `json:"login"`
+}
+
+// Label is an issue or pull request label.
+type Label struct {
+	Name string `json:"name"`
+}
+
+// Comment is a conversation comment.
+type Comment struct {
+	Author    User   `json:"author"`
+	Body      string `json:"body"`
+	CreatedAt string `json:"createdAt"`
+}
+
+// Review is a pull request review.
+type Review struct {
+	Author      User   `json:"author"`
+	State       string `json:"state"`
+	Body        string `json:"body"`
+	SubmittedAt string `json:"submittedAt"`
+}
+
+// ClosingIssue is a pull request reference to an issue it closes.
+type ClosingIssue struct {
+	Number     int    `json:"number"`
+	Title      string `json:"title"`
+	Repository struct {
+		NameWithOwner string `json:"nameWithOwner"`
+	} `json:"repository"`
+}
+
+// PullRequest is the pull request metadata.
+type PullRequest struct {
+	Title             string         `json:"title"`
+	Body              string         `json:"body"`
+	Author            User           `json:"author"`
+	State             string         `json:"state"`
+	IsDraft           bool           `json:"isDraft"`
+	Mergeable         string         `json:"mergeable"`
+	MergeStateStatus  string         `json:"mergeStateStatus"`
+	BaseRefName       string         `json:"baseRefName"`
+	HeadRefName       string         `json:"headRefName"`
+	HeadRefOid        string         `json:"headRefOid"`
+	Additions         int            `json:"additions"`
+	Deletions         int            `json:"deletions"`
+	ChangedFiles      int            `json:"changedFiles"`
+	ClosingIssues     []ClosingIssue `json:"closingIssuesReferences"`
+	LatestReviews     []Review       `json:"latestReviews"`
+	Labels            []Label        `json:"labels"`
+	IsCrossRepository bool           `json:"isCrossRepository"`
+}
+
+// Check is one CI check.
+type Check struct {
+	Name   string `json:"name"`
+	State  string `json:"state"`
+	Bucket string `json:"bucket"`
+	Link   string `json:"link"`
+}
+
+// Checks holds the required and all CI checks.
+type Checks struct {
+	Required []Check
+	All      []Check
+}
+
+const (
+	prFields    = "title,body,author,state,isDraft,mergeable,mergeStateStatus,baseRefName,headRefName,headRefOid,additions,deletions,changedFiles,closingIssuesReferences,latestReviews,labels,isCrossRepository"
+	checkFields = "name,state,bucket,link"
+)
+
+var headOIDPattern = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+
+// PullRequest fetches the metadata for number, gates on its state and
+// validates its head commit and base branch.
+func (c *Client) PullRequest(ctx context.Context, number int) (PullRequest, error) {
+	args := []string{"pr", "view", strconv.Itoa(number), "--repo", c.Repo.String(), "--json", prFields}
+	result, err := c.Runner.Run(ctx, c.Dir, "gh", args...)
+	if err != nil {
+		return PullRequest{}, err
+	}
+	if result.ExitCode != 0 {
+		return PullRequest{}, run.Fail("gh", args, result)
+	}
+
+	var pr PullRequest
+	if err := json.Unmarshal(result.Stdout, &pr); err != nil {
+		return PullRequest{}, exit.Errorf(exit.Failure, "gh pr view %s#%d: %v", c.Repo, number, err)
+	}
+
+	switch pr.State {
+	case "MERGED":
+		return PullRequest{}, exit.Errorf(exit.Closed, "pull request %s#%d is merged; nothing to review", c.Repo, number)
+	case "CLOSED":
+		return PullRequest{}, exit.Errorf(exit.Closed, "pull request %s#%d is closed; nothing to review", c.Repo, number)
+	case "OPEN":
+	default:
+		return PullRequest{}, exit.Errorf(exit.Failure, "gh pr view %s#%d: unexpected state %q", c.Repo, number, pr.State)
+	}
+
+	if err := c.validate(ctx, pr); err != nil {
+		return PullRequest{}, err
+	}
+	return pr, nil
+}
+
+// validate checks the fetched head commit and base branch before either is
+// used as a git argument.
+func (c *Client) validate(ctx context.Context, pr PullRequest) error {
+	if !headOIDPattern.MatchString(pr.HeadRefOid) {
+		return exit.Errorf(exit.Failure, "gh pr view %s: invalid head commit %q", c.Repo, pr.HeadRefOid)
+	}
+	if pr.BaseRefName == "" {
+		return exit.Errorf(exit.Failure, "gh pr view %s: missing base branch", c.Repo)
+	}
+	args := []string{"check-ref-format", "--branch", pr.BaseRefName}
+	result, err := c.Runner.Run(ctx, c.Dir, "git", args...)
+	if err != nil {
+		return err
+	}
+	if result.ExitCode != 0 {
+		return exit.Errorf(exit.Failure, "gh pr view %s: invalid base branch %q", c.Repo, pr.BaseRefName)
+	}
+	return nil
+}
+
+// Checks fetches the required checks and all checks. A nonzero gh exit means
+// there are no checks to report and is not an error.
+func (c *Client) Checks(ctx context.Context, number int) (Checks, error) {
+	required, err := c.checkList(ctx, number, true)
+	if err != nil {
+		return Checks{}, err
+	}
+	all, err := c.checkList(ctx, number, false)
+	if err != nil {
+		return Checks{}, err
+	}
+	return Checks{Required: required, All: all}, nil
+}
+
+func (c *Client) checkList(ctx context.Context, number int, required bool) ([]Check, error) {
+	args := []string{"pr", "checks", strconv.Itoa(number), "--repo", c.Repo.String()}
+	if required {
+		args = append(args, "--required")
+	}
+	args = append(args, "--json", checkFields)
+
+	result, err := c.Runner.Run(ctx, c.Dir, "gh", args...)
+	if err != nil {
+		return nil, err
+	}
+	if result.ExitCode != 0 {
+		return nil, nil
+	}
+	if len(bytes.TrimSpace(result.Stdout)) == 0 {
+		return nil, nil
+	}
+	var checks []Check
+	if err := json.Unmarshal(result.Stdout, &checks); err != nil {
+		return nil, exit.Errorf(exit.Failure, "gh pr checks %s#%d: %v", c.Repo, number, err)
+	}
+	return checks, nil
+}
+
+// issueFields are the fields fetched for an issue.
+const issueFields = "title,body,state,labels,comments"
+
+// Issue is a linked issue with its discussion. FetchError is set when the issue
+// could not be read, for example because it is private or deleted.
+type Issue struct {
+	Repository ref.Repository `json:"-"`
+	Number     int            `json:"-"`
+	Title      string         `json:"title"`
+	Body       string         `json:"body"`
+	State      string         `json:"state"`
+	Labels     []Label        `json:"labels"`
+	Comments   []Comment      `json:"comments"`
+	FetchError string         `json:"-"`
+}
+
+// linkedIssuePattern matches Fixes/Closes/Resolves references in prose.
+var linkedIssuePattern = regexp.MustCompile(`(?i)\b(?:fixes|closes|resolves)\s+((?:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#[0-9]+)\b`)
+
+// LinkedIssues returns the deduplicated issues linked from closing references
+// and from Fixes/Closes/Resolves keywords in the title and body.
+func LinkedIssues(pr PullRequest, repository ref.Repository) []ref.Issue {
+	seen := map[string]bool{}
+	var issues []ref.Issue
+	add := func(issue ref.Issue) {
+		key := issue.String() + "#" + strconv.Itoa(issue.Number)
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		issues = append(issues, issue)
+	}
+
+	for _, closing := range pr.ClosingIssues {
+		repo := repository
+		if closing.Repository.NameWithOwner != "" {
+			parsed, err := ref.ParseRepository(closing.Repository.NameWithOwner)
+			if err != nil {
+				continue
+			}
+			repo = parsed
+		}
+		add(ref.Issue{Repository: repo, Number: closing.Number})
+	}
+
+	text := pr.Title + "\n" + pr.Body
+	for _, match := range linkedIssuePattern.FindAllStringSubmatch(text, -1) {
+		issue, err := ref.ParseIssue(match[1], repository)
+		if err != nil {
+			continue
+		}
+		add(issue)
+	}
+	return issues
+}
+
+// Issues fetches every linked issue. An unreadable issue is recorded with
+// FetchError instead of failing the collection.
+func (c *Client) Issues(ctx context.Context, pr PullRequest) ([]Issue, error) {
+	refs := LinkedIssues(pr, c.Repo)
+	issues := make([]Issue, 0, len(refs))
+	for _, issueRef := range refs {
+		args := []string{"issue", "view", strconv.Itoa(issueRef.Number), "--repo", issueRef.String(), "--json", issueFields}
+		result, err := c.Runner.Run(ctx, c.Dir, "gh", args...)
+		if err != nil {
+			return nil, err
+		}
+		issue := Issue{Repository: issueRef.Repository, Number: issueRef.Number}
+		if result.ExitCode != 0 {
+			issue.FetchError = strings.TrimSpace(string(result.Stderr))
+			if issue.FetchError == "" {
+				issue.FetchError = "gh issue view failed"
+			}
+			issues = append(issues, issue)
+			continue
+		}
+		if err := json.Unmarshal(result.Stdout, &issue); err != nil {
+			return nil, exit.Errorf(exit.Failure, "gh issue view %s#%d: %v", issueRef.Repository, issueRef.Number, err)
+		}
+		issues = append(issues, issue)
+	}
+	return issues, nil
+}

@@ -1,0 +1,315 @@
+package gitx
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/ernilambar/tern/internal/app"
+	"github.com/ernilambar/tern/internal/run"
+)
+
+func requireGit(t *testing.T) {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+}
+
+func git(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(),
+		"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com",
+		"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.com",
+	)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func writeFile(t *testing.T, dir, name string, content []byte) {
+	t.Helper()
+	path := filepath.Join(dir, name)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func commitAll(t *testing.T, dir, message string) string {
+	t.Helper()
+	git(t, dir, "add", "-A")
+	git(t, dir, "commit", "-q", "-m", message)
+	return git(t, dir, "rev-parse", "HEAD")
+}
+
+func newRepo(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	git(t, dir, "init", "-q")
+	return dir
+}
+
+func TestFetch(t *testing.T) {
+	requireGit(t)
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	git(t, t.TempDir(), "init", "--bare", "-q", remote)
+
+	source := newRepo(t)
+	writeFile(t, source, "a.txt", []byte("one\n"))
+	commitAll(t, source, "base")
+	git(t, source, "branch", "-M", "main")
+	writeFile(t, source, "a.txt", []byte("two\n"))
+	head := commitAll(t, source, "head")
+	git(t, source, "push", "-q", remote, "main")
+	git(t, remote, "update-ref", "refs/pull/7/head", head)
+
+	cloneParent := t.TempDir()
+	clone := filepath.Join(cloneParent, "clone")
+	git(t, cloneParent, "clone", "-q", remote, clone)
+	writeFile(t, clone, "keep.txt", []byte("untouched\n"))
+	statusBefore := git(t, clone, "status", "--porcelain")
+
+	refs, err := Fetch(context.Background(), run.Exec{}, clone, "origin", 7, "main", head)
+	if err != nil {
+		t.Fatalf("Fetch() error: %v", err)
+	}
+	if want := app.RefNamespace + "base/main"; refs.Base != want {
+		t.Errorf("Base = %q, want %q", refs.Base, want)
+	}
+	if refs.Head != head || refs.Remote != "origin" {
+		t.Errorf("Refs = %+v, want head %q from origin", refs, head)
+	}
+
+	if got := git(t, clone, "rev-parse", refs.Base); got != git(t, clone, "rev-parse", "origin/main") {
+		t.Errorf("base ref = %q, want origin/main", got)
+	}
+	headRef := app.RefNamespace + "pr/7/" + head[:7]
+	if got := git(t, clone, "rev-parse", headRef); got != head {
+		t.Errorf("%s = %q, want %q", headRef, got, head)
+	}
+	if got := git(t, clone, "symbolic-ref", "HEAD"); got != "refs/heads/main" {
+		t.Errorf("HEAD = %q, want refs/heads/main", got)
+	}
+	if got := git(t, clone, "status", "--porcelain"); got != statusBefore {
+		t.Errorf("working tree changed:\nbefore: %q\nafter: %q", statusBefore, got)
+	}
+}
+
+func TestFetchMissingHead(t *testing.T) {
+	requireGit(t)
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	git(t, t.TempDir(), "init", "--bare", "-q", remote)
+	source := newRepo(t)
+	writeFile(t, source, "a.txt", []byte("one\n"))
+	head := commitAll(t, source, "base")
+	git(t, source, "branch", "-M", "main")
+	git(t, source, "push", "-q", remote, "main")
+	git(t, remote, "update-ref", "refs/pull/7/head", head)
+
+	cloneParent := t.TempDir()
+	clone := filepath.Join(cloneParent, "clone")
+	git(t, cloneParent, "clone", "-q", remote, clone)
+
+	_, err := Fetch(context.Background(), run.Exec{}, clone, "origin", 7, "main", strings.Repeat("f", 40))
+	if !errors.Is(err, ErrHeadMissing) {
+		t.Fatalf("Fetch() error = %v, want ErrHeadMissing", err)
+	}
+}
+
+func TestNumstat(t *testing.T) {
+	requireGit(t)
+	dir := newRepo(t)
+	writeFile(t, dir, "a.txt", []byte("1\n2\n3\n"))
+	base := commitAll(t, dir, "base")
+	writeFile(t, dir, "a.txt", []byte("1\n2\n3\n4\n5\n"))
+	writeFile(t, dir, "bin.dat", []byte{0, 1, 2, 0})
+	head := commitAll(t, dir, "head")
+
+	files, err := Numstat(context.Background(), run.Exec{}, dir, base, head)
+	if err != nil {
+		t.Fatalf("Numstat() error: %v", err)
+	}
+	byPath := map[string]File{}
+	for _, file := range files {
+		byPath[file.Path] = file
+	}
+	if file, ok := byPath["a.txt"]; !ok || file.Additions != 2 || file.Deletions != 0 {
+		t.Errorf("a.txt = %+v, want two additions", byPath["a.txt"])
+	}
+	if file, ok := byPath["bin.dat"]; !ok || !file.Binary {
+		t.Errorf("bin.dat = %+v, want a binary file", byPath["bin.dat"])
+	}
+}
+
+func TestAnnotateUsesHeadAttributes(t *testing.T) {
+	requireGit(t)
+	dir := newRepo(t)
+	writeFile(t, dir, "a.txt", []byte("base\n"))
+	base := commitAll(t, dir, "base")
+	writeFile(t, dir, ".gitattributes", []byte("generated.js linguist-generated\nvendor/lib.js linguist-vendored\n"))
+	writeFile(t, dir, "generated.js", []byte("// generated\n"))
+	writeFile(t, dir, "vendor/lib.js", []byte("// vendored\n"))
+	head := commitAll(t, dir, "head")
+	git(t, dir, "checkout", "-q", base)
+
+	if _, err := os.Stat(filepath.Join(dir, ".gitattributes")); err == nil {
+		t.Fatal(".gitattributes present in the working tree, want it only at head")
+	}
+
+	files, err := Numstat(context.Background(), run.Exec{}, dir, base, head)
+	if err != nil {
+		t.Fatalf("Numstat() error: %v", err)
+	}
+	if err := Annotate(context.Background(), run.Exec{}, dir, head, files); err != nil {
+		t.Fatalf("Annotate() error: %v", err)
+	}
+	byPath := map[string]File{}
+	for _, file := range files {
+		byPath[file.Path] = file
+	}
+	if !byPath["generated.js"].Generated {
+		t.Errorf("generated.js = %+v, want Generated", byPath["generated.js"])
+	}
+	if !byPath["vendor/lib.js"].Vendored {
+		t.Errorf("vendor/lib.js = %+v, want Vendored", byPath["vendor/lib.js"])
+	}
+	if byPath["generated.js"].Vendored || byPath["vendor/lib.js"].Generated {
+		t.Errorf("attributes leaked between files: %+v", byPath)
+	}
+}
+
+func TestPatch(t *testing.T) {
+	requireGit(t)
+	dir := newRepo(t)
+	writeFile(t, dir, "a.txt", []byte("one\n"))
+	writeFile(t, dir, "b.txt", []byte("one\n"))
+	base := commitAll(t, dir, "base")
+	writeFile(t, dir, "a.txt", []byte("one\ntwo\n"))
+	writeFile(t, dir, "b.txt", []byte("one\ntwo\n"))
+	head := commitAll(t, dir, "head")
+
+	patch, err := Patch(context.Background(), run.Exec{}, dir, base, head)
+	if err != nil {
+		t.Fatalf("Patch() error: %v", err)
+	}
+	for _, want := range []string{"diff --git", "a.txt", "b.txt"} {
+		if !strings.Contains(string(patch), want) {
+			t.Errorf("patch missing %q", want)
+		}
+	}
+
+	limited, err := Patch(context.Background(), run.Exec{}, dir, base, head, "a.txt")
+	if err != nil {
+		t.Fatalf("Patch() error: %v", err)
+	}
+	if !strings.Contains(string(limited), "a.txt") || strings.Contains(string(limited), "b.txt") {
+		t.Errorf("limited patch = %q, want only a.txt", limited)
+	}
+}
+
+func TestReadConventions(t *testing.T) {
+	requireGit(t)
+	dir := newRepo(t)
+	writeFile(t, dir, "AGENTS.md", []byte("base rules\n"))
+	writeFile(t, dir, "CONTRIBUTING.md", []byte("contribute\n"))
+	writeFile(t, dir, "docs/AGENTS.md", []byte("subdir rules\n"))
+	writeFile(t, dir, "README.md", []byte("readme\n"))
+	base := commitAll(t, dir, "base")
+	writeFile(t, dir, "AGENTS.md", []byte("head rules\n"))
+	commitAll(t, dir, "head")
+
+	conventions, err := ReadConventions(context.Background(), run.Exec{}, dir, base)
+	if err != nil {
+		t.Fatalf("ReadConventions() error: %v", err)
+	}
+	got := map[string]string{}
+	for _, file := range conventions.Files {
+		got[file.Path] = string(file.Content)
+	}
+	if got["AGENTS.md"] != "base rules\n" {
+		t.Errorf("AGENTS.md = %q, want the base content", got["AGENTS.md"])
+	}
+	if got["CONTRIBUTING.md"] != "contribute\n" {
+		t.Errorf("CONTRIBUTING.md = %q, want its content", got["CONTRIBUTING.md"])
+	}
+	if _, ok := got["docs/AGENTS.md"]; ok {
+		t.Error("subdirectory AGENTS.md included, want root files only")
+	}
+	if _, ok := got["README.md"]; ok {
+		t.Error("README.md included, want only convention files")
+	}
+}
+
+func TestTreeBlob(t *testing.T) {
+	tests := []struct {
+		line string
+		path string
+		ok   bool
+	}{
+		{"100644 blob abcdef\tAGENTS.md", "AGENTS.md", true},
+		{"040000 tree abcdef\tdocs", "", false},
+		{"not a tree line", "", false},
+	}
+	for _, tt := range tests {
+		path, ok := treeBlob(tt.line)
+		if path != tt.path || ok != tt.ok {
+			t.Errorf("treeBlob(%q) = (%q, %v), want (%q, %v)", tt.line, path, ok, tt.path, tt.ok)
+		}
+	}
+}
+
+func TestFetchOrRefresh(t *testing.T) {
+	requireGit(t)
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	git(t, t.TempDir(), "init", "--bare", "-q", remote)
+	source := newRepo(t)
+	writeFile(t, source, "a.txt", []byte("one\n"))
+	head := commitAll(t, source, "base")
+	git(t, source, "branch", "-M", "main")
+	git(t, source, "push", "-q", remote, "main")
+	git(t, remote, "update-ref", "refs/pull/7/head", head)
+
+	cloneParent := t.TempDir()
+	clone := filepath.Join(cloneParent, "clone")
+	git(t, cloneParent, "clone", "-q", remote, clone)
+
+	refreshed := 0
+	refs, err := FetchOrRefresh(context.Background(), run.Exec{}, clone, "origin", 7, "main", strings.Repeat("f", 40),
+		func() (string, error) {
+			refreshed++
+			return head, nil
+		})
+	if err != nil {
+		t.Fatalf("FetchOrRefresh() error: %v", err)
+	}
+	if refreshed != 1 {
+		t.Errorf("refresh called %d times, want 1", refreshed)
+	}
+	if refs.Head != head {
+		t.Errorf("Head = %q, want %q", refs.Head, head)
+	}
+
+	_, err = FetchOrRefresh(context.Background(), run.Exec{}, clone, "origin", 7, "main", strings.Repeat("f", 40),
+		func() (string, error) { return strings.Repeat("e", 40), nil })
+	if !errors.Is(err, ErrHeadMissing) {
+		t.Fatalf("FetchOrRefresh() error = %v, want ErrHeadMissing", err)
+	}
+
+	wantErr := errors.New("metadata unreadable")
+	_, err = FetchOrRefresh(context.Background(), run.Exec{}, clone, "origin", 7, "main", strings.Repeat("f", 40),
+		func() (string, error) { return "", wantErr })
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("FetchOrRefresh() error = %v, want the refresh error", err)
+	}
+}

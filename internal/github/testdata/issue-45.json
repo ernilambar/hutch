@@ -1,0 +1,9 @@
+{
+  "title": "Widget bug",
+  "body": "It breaks",
+  "state": "OPEN",
+  "labels": [{"name": "bug"}],
+  "comments": [
+    {"author": {"login": "dave"}, "body": "reproduced", "createdAt": "2026-01-05T00:00:00Z"}
+  ]
+}

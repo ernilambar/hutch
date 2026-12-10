@@ -1,0 +1,8 @@
+{
+  "comments": [
+    {"author": {"login": "alice"}, "body": "hi", "createdAt": "2026-01-02T00:00:00Z"}
+  ],
+  "reviews": [
+    {"author": {"login": "bob"}, "state": "CHANGES_REQUESTED", "body": "fix it", "submittedAt": "2026-01-03T00:00:00Z"}
+  ]
+}

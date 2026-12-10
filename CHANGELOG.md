@@ -6,3 +6,4 @@
 - Add config paths and parser (`root`, `repo` directives, comments, `~` expansion) and strict PR, issue and repository ref parsing.
 - Add the allowlisted command runner: gh and git only, GET/query-only `api`, per-command timeouts, prompts disabled, recorded fake for tests.
 - Add clone resolution (explicit `repo` mappings, XDG `root` scanning, remote matching) and preflight checks (gh 2.50+, git 2.40+, gh auth).
+- Add pull request data collection: metadata with state gate, CI checks, linked issues, review threads and conversation; git fetch into dedicated refs, changed files with attributes, patches and repository conventions.

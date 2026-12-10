@@ -1,0 +1,19 @@
+{
+  "title": "Draft widgets",
+  "body": "",
+  "author": {"login": "someone"},
+  "state": "OPEN",
+  "isDraft": true,
+  "mergeable": "UNKNOWN",
+  "mergeStateStatus": "DRAFT",
+  "baseRefName": "main",
+  "headRefName": "feature",
+  "headRefOid": "0123456789abcdef0123456789abcdef01234567",
+  "additions": 1,
+  "deletions": 0,
+  "changedFiles": 1,
+  "closingIssuesReferences": [],
+  "latestReviews": [],
+  "labels": [],
+  "isCrossRepository": true
+}
