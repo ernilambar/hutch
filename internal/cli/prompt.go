@@ -15,7 +15,7 @@ import (
 
 func newPromptCmd(opts Options) *cobra.Command {
 	return &cobra.Command{
-		Use:   "prompt <ref>",
+		Use:   "prompt <pr-url>",
 		Short: "Build the review bundle and print a paste-ready agent prompt",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -60,7 +60,7 @@ const promptFormat = `# Run in terminal:
 cd %s
 
 # Paste into your agent:
-Review PR %s#%d. Follow %s.
+Review PR https://github.com/%s/pull/%d. Follow %s.
 Bundle: %s
 Start with summary.md. Save the review to review.md in the bundle.
 `

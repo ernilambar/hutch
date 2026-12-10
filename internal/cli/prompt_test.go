@@ -35,7 +35,7 @@ func TestPromptPrintsBlocks(t *testing.T) {
 	out := stdout.String()
 	parts := []string{
 		"# Run in terminal:\ncd " + absClone + "\n",
-		"# Paste into your agent:\nReview PR owner/repo#7. Follow " + absSkill + ".\n",
+		"# Paste into your agent:\nReview PR https://github.com/owner/repo/pull/7. Follow " + absSkill + ".\n",
 		"Bundle: " + absBundle + "\n",
 		"Start with summary.md. Save the review to review.md in the bundle.\n",
 	}

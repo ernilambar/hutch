@@ -38,22 +38,27 @@ make lint       # gofmt, go vet, golangci-lint, repository lint gates
 ## Quick start
 
 ```bash
-tern prepare owner/repo#123   # build the bundle; prints its path
-tern prompt owner/repo#123    # build the bundle and print the agent prompt
-tern owner/repo#123           # same as prompt
+# build the bundle; prints its path
+tern prepare https://github.com/owner/repo/pull/123
+
+# build the bundle and print the paste-ready prompt
+tern prompt https://github.com/owner/repo/pull/123
+
+# the URL alone runs prompt
+tern https://github.com/owner/repo/pull/123
 ```
 
 Run it from any directory; there is no need to `cd` into the clone.
 
-## Ref formats
+## Pull request URL
 
 ```
 https://github.com/<owner>/<repo>/pull/<N>
-<owner>/<repo>#<N>
 ```
 
-Anything after the number in a URL (`/files`, `/commits`, `?query`,
-`#fragment`) is ignored. Owner and repository names are lowercased.
+Paste the URL straight from the browser. Anything after the number (`/files`,
+`/commits`, `?query`, `#fragment`) is ignored, and owner and repository names
+are lowercased.
 
 ## Configuration
 
@@ -119,7 +124,7 @@ to a shell, and every file that contains it says so at the top.
 cd /path/to/clone
 
 # Paste into your agent:
-Review PR owner/repo#123. Follow /path/to/tern-review/SKILL.md.
+Review PR https://github.com/owner/repo/pull/123. Follow /path/to/tern-review/SKILL.md.
 Bundle: /path/to/bundle
 Start with summary.md. Save the review to review.md in the bundle.
 ```

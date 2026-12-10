@@ -9,19 +9,18 @@ import (
 
 func newRootCmd(version string, opts Options) *cobra.Command {
 	root := &cobra.Command{
-		Use:   app.Name + " <ref>",
+		Use:   app.Name + " <pr-url>",
 		Short: "Prepare a GitHub pull request for AI-assisted review",
 		Long: `Prepare a GitHub pull request for AI-assisted review.
 
-With a ref, runs "` + app.Name + ` prompt <ref>". With no arguments, prints this help.
+With a pull request URL, runs "` + app.Name + ` prompt <pr-url>". With no arguments, prints this help.
 
-Ref formats:
+Pull request URL:
   https://github.com/<owner>/<repo>/pull/<N>
-  <owner>/<repo>#<N>
 
 Exit codes:
   0  success
-  1  invalid arguments, ref or local state
+  1  invalid arguments, pull request URL, or local state
   2  gh or git missing, outdated or not authenticated
   3  pull request is merged or closed
   4  no local clone found for the repository
