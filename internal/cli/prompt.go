@@ -1,21 +1,66 @@
 package cli
 
-import "github.com/spf13/cobra"
+import (
+	"context"
+	"fmt"
+	"io"
+	"path/filepath"
 
-func newPromptCmd() *cobra.Command {
+	"github.com/spf13/cobra"
+
+	"github.com/ernilambar/tern/internal/exit"
+	"github.com/ernilambar/tern/internal/ref"
+	"github.com/ernilambar/tern/skill"
+)
+
+func newPromptCmd(opts Options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "prompt <ref>",
 		Short: "Build the review bundle and print a paste-ready agent prompt",
 		Args:  cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
-			return runPrompt(args[0])
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runPrompt(cmd.Context(), opts, args[0], cmd.OutOrStdout(), cmd.ErrOrStderr())
 		},
 	}
 }
 
-func runPrompt(ref string) error {
-	if err := checkRef(ref); err != nil {
+// runPrompt prepares the bundle and prints the terminal and agent blocks.
+func runPrompt(ctx context.Context, opts Options, arg string, stdout, stderr io.Writer) error {
+	pr, err := ref.ParsePR(arg)
+	if err != nil {
+		return exit.Wrap(exit.Usage, err)
+	}
+	result, err := prepare(ctx, opts, arg, stderr)
+	if err != nil {
 		return err
 	}
-	return errNotImplemented("prompt")
+
+	skillDir, err := skill.Extract(result.DataRoot)
+	if err != nil {
+		return exit.Errorf(exit.Failure, "install skill: %v", err)
+	}
+	clone, err := filepath.Abs(result.Clone)
+	if err != nil {
+		return exit.Errorf(exit.Failure, "resolve clone path: %v", err)
+	}
+	bundlePath, err := filepath.Abs(result.Bundle)
+	if err != nil {
+		return exit.Errorf(exit.Failure, "resolve bundle path: %v", err)
+	}
+	skillPath, err := filepath.Abs(filepath.Join(skillDir, "SKILL.md"))
+	if err != nil {
+		return exit.Errorf(exit.Failure, "resolve skill path: %v", err)
+	}
+
+	_, err = fmt.Fprintf(stdout, promptFormat, clone, pr.Repository, pr.Number, skillPath, bundlePath)
+	return err
 }
+
+const promptFormat = `# Run in terminal:
+cd %s
+
+# Paste into your agent:
+Review PR %s#%d. Follow %s.
+Bundle: %s
+Start with summary.md. Save the review to review.md in the bundle.
+`

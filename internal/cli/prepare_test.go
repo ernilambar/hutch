@@ -69,7 +69,7 @@ func metadataJSON(state string) string {
 		`"latestReviews":[],"labels":[],"isCrossRepository":false}`, state, prepareHead)
 }
 
-func prepareOptions(t *testing.T, runner run.Runner) (Options, string) {
+func prepareOptions(t *testing.T, runner run.Runner) (Options, string, string) {
 	t.Helper()
 	home := t.TempDir()
 	clone := t.TempDir()
@@ -91,11 +91,11 @@ func prepareOptions(t *testing.T, runner run.Runner) (Options, string) {
 		},
 		Now: func() time.Time { return time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC) },
 	}
-	return opts, home
+	return opts, home, clone
 }
 
 func TestPrepareWritesBundle(t *testing.T) {
-	opts, home := prepareOptions(t, &scriptedRunner{pr: metadataJSON("OPEN")})
+	opts, home, _ := prepareOptions(t, &scriptedRunner{pr: metadataJSON("OPEN")})
 	var stdout, stderr bytes.Buffer
 	if err := Run("test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
 		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
@@ -143,7 +143,7 @@ func TestPrepareWritesBundle(t *testing.T) {
 }
 
 func TestPrepareMergedWritesNothing(t *testing.T) {
-	opts, home := prepareOptions(t, &scriptedRunner{pr: metadataJSON("MERGED")})
+	opts, home, _ := prepareOptions(t, &scriptedRunner{pr: metadataJSON("MERGED")})
 	var stdout, stderr bytes.Buffer
 	err := Run("test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts)
 	if got := exit.Code(err); got != exit.Closed {

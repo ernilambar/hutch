@@ -106,7 +106,7 @@ func TestErrors(t *testing.T) {
 		{"prepare missing ref", []string{"prepare"}, exit.Usage, "accepts 1 arg"},
 		{"prompt invalid ref", []string{"prompt", "nope"}, exit.Usage, "invalid ref"},
 		{"prepare invalid ref", []string{"prepare", "nope"}, exit.Usage, "invalid ref"},
-		{"root stub", []string{"owner/repo#1"}, exit.Usage, "not implemented"},
+		{"root without clone", []string{"owner/repo#1"}, exit.NoClone, "no local clone found"},
 		{"prepare without clone", []string{"prepare", "https://github.com/o/r/pull/1"}, exit.NoClone, "no local clone found"},
 	}
 	for _, tt := range tests {

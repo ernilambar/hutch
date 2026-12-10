@@ -5,7 +5,6 @@ import (
 
 	"github.com/ernilambar/tern/internal/app"
 	"github.com/ernilambar/tern/internal/exit"
-	"github.com/ernilambar/tern/internal/ref"
 )
 
 func newRootCmd(version string, opts Options) *cobra.Command {
@@ -35,7 +34,7 @@ Exit codes:
 			if len(args) == 0 {
 				return cmd.Help()
 			}
-			return runPrompt(args[0])
+			return runPrompt(cmd.Context(), opts, args[0], cmd.OutOrStdout(), cmd.ErrOrStderr())
 		},
 	}
 
@@ -47,19 +46,6 @@ Exit codes:
 		return exit.Wrap(exit.Usage, err)
 	})
 
-	root.AddCommand(newPrepareCmd(opts), newPromptCmd())
+	root.AddCommand(newPrepareCmd(opts), newPromptCmd(opts))
 	return root
-}
-
-// checkRef rejects arguments that cannot be a PR ref, so a mistyped
-// subcommand fails as an invalid ref.
-func checkRef(s string) error {
-	if _, err := ref.ParsePR(s); err != nil {
-		return exit.Wrap(exit.Usage, err)
-	}
-	return nil
-}
-
-func errNotImplemented(name string) error {
-	return exit.Errorf(exit.Usage, "%s: not implemented", name)
 }
