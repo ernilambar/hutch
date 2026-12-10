@@ -59,28 +59,28 @@ Anything after the number in a URL (`/files`, `/commits`, `?query`,
 
 The config file lives at:
 
-- `${XDG_CONFIG_HOME:-~/.config}/tern/config`, or
-- `$TERN_HOME/config` when `TERN_HOME` is set.
+- `${XDG_CONFIG_HOME:-~/.config}/tern/config.toml`, or
+- `$TERN_HOME/config.toml` when `TERN_HOME` is set.
 
 Bundles, temporary files and the extracted skill live under
 `${XDG_DATA_HOME:-~/.local/share}/tern`, or `$TERN_HOME/data`.
 
-Directives are one per line; `#` starts a comment:
+The file is TOML; paths expand a leading `~`:
 
-```
+```toml
 # Folders to scan for clones, one level deep first, then two
-root ~/code
-root ~/work
+roots = ["~/code", "~/work"]
 
 # Explicit repository to clone mappings, checked first
-repo myorg/api  ~/code/api
+[repos]
+"myorg/api" = "~/code/api"
 ```
 
 Scanning matches the fetch URL of a clone (SSH or HTTPS, any remote name) and
-uses the first match in `root` order, warning about the others. An explicit
-`repo` line always wins. A shallow clone is rejected.
+uses the first match in `roots` order, warning about the others. An explicit
+`[repos]` entry always wins. A shallow clone is rejected.
 
-When no clone matches, add a `repo` line or clone the repository under a
+When no clone matches, add a `[repos]` entry or clone the repository under a
 configured root; the error names the config file to edit.
 
 ## Bundle

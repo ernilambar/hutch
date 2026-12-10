@@ -41,7 +41,7 @@ func (r *Resolver) Resolve(ctx context.Context, repository ref.Repository) (Clon
 				return Clone{}, nil, err
 			}
 			return Clone{}, nil, exit.Errorf(exit.NoClone,
-				"configured path %s is not a clone of %s: %v; fix the \"repo\" line in %s", path, repository, err, r.Paths.Config)
+				"configured path %s is not a clone of %s: %v; fix the \"repos\" entry in %s", path, repository, err, r.Paths.Config)
 		}
 		if err := r.checkShallow(ctx, clone); err != nil {
 			return Clone{}, nil, err
@@ -55,7 +55,7 @@ func (r *Resolver) Resolve(ctx context.Context, repository ref.Repository) (Clon
 	}
 	if len(matches) == 0 {
 		return Clone{}, nil, exit.Errorf(exit.NoClone,
-			"no local clone found for %s; add \"repo %s <path>\" to %s", repository, repository, r.Paths.Config)
+			"no local clone found for %s; add a \"%s\" entry under [repos] in %s", repository, repository, r.Paths.Config)
 	}
 
 	clone := matches[0]

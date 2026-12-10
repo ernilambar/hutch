@@ -2,22 +2,22 @@
 package config
 
 import (
-	"bufio"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
+	"github.com/BurntSushi/toml"
 	"github.com/ernilambar/tern/internal/app"
 	"github.com/ernilambar/tern/internal/ref"
 )
 
 const (
-	configFileName = "config"
-	homeConfigDir  = "config"
+	configFileName = "config.toml"
 	homeDataDir    = "data"
 )
 
@@ -31,7 +31,7 @@ type Paths struct {
 
 // Resolve returns the paths selected by the environment:
 //
-//	TERN_HOME/config and TERN_HOME/data when TERN_HOME is set,
+//	TERN_HOME/config.toml and TERN_HOME/data when TERN_HOME is set,
 //	otherwise $XDG_CONFIG_HOME and $XDG_DATA_HOME,
 //	otherwise $HOME/.config and $HOME/.local/share.
 //
@@ -39,7 +39,7 @@ type Paths struct {
 func Resolve(getenv func(string) string) (Paths, error) {
 	if home := getenv(app.EnvHome); home != "" {
 		return Paths{
-			Config: filepath.Join(home, homeConfigDir),
+			Config: filepath.Join(home, configFileName),
 			Data:   filepath.Join(home, homeDataDir),
 		}, nil
 	}
@@ -76,8 +76,14 @@ type Config struct {
 	Repos []Repo
 }
 
+// configFile is the TOML file layout.
+type configFile struct {
+	Roots []string          `toml:"roots"`
+	Repos map[string]string `toml:"repos"`
+}
+
 // Load resolves paths from getenv and reads the config file. A missing config
-// file is not an error. Unknown directives are returned as warnings.
+// file is not an error. Unknown keys are returned as warnings.
 func Load(getenv func(string) string) (Paths, Config, []string, error) {
 	paths, err := Resolve(getenv)
 	if err != nil {
@@ -88,7 +94,7 @@ func Load(getenv func(string) string) (Paths, Config, []string, error) {
 		return paths, Config{}, nil, nil
 	}
 	if err != nil {
-		return paths, Config{}, nil, err
+		return Paths{}, Config{}, nil, err
 	}
 	defer f.Close() //nolint:errcheck // read-only file
 	cfg, warnings, err := Parse(f, getenv("HOME"))
@@ -98,73 +104,58 @@ func Load(getenv func(string) string) (Paths, Config, []string, error) {
 	return paths, cfg, warnings, nil
 }
 
-// Parse reads config directives from r, expanding ~ against home. Unknown
-// directives are returned as warnings; malformed lines are errors.
+// Parse reads the config file as TOML, expanding ~ against home. Unknown keys
+// are returned as warnings; malformed TOML is an error.
 //
-// Supported directives:
+// Supported keys:
 //
-//	root <path>
-//	repo <owner>/<repo> <path>
+//	roots = ["<path>", ...]
 //
-// A # starts a comment at the start of a line or after whitespace.
+//	[repos]
+//	"<owner>/<repo>" = "<path>"
 func Parse(r io.Reader, home string) (Config, []string, error) {
-	var (
-		cfg      Config
-		warnings []string
-		repoLine = map[string]int{}
-	)
-	scanner := bufio.NewScanner(r)
-	for line := 1; scanner.Scan(); line++ {
-		fields := strings.Fields(stripComment(scanner.Text()))
-		if len(fields) == 0 {
-			continue
-		}
-		switch fields[0] {
-		case "root":
-			if len(fields) != 2 {
-				return Config{}, nil, fmt.Errorf("line %d: root needs exactly one path", line)
-			}
-			path, err := expand(fields[1], home)
-			if err != nil {
-				return Config{}, nil, fmt.Errorf("line %d: %w", line, err)
-			}
-			cfg.Roots = append(cfg.Roots, path)
-		case "repo":
-			if len(fields) != 3 {
-				return Config{}, nil, fmt.Errorf("line %d: repo needs a repository and a path", line)
-			}
-			repository, err := ref.ParseRepository(fields[1])
-			if err != nil {
-				return Config{}, nil, fmt.Errorf("line %d: %w", line, err)
-			}
-			if first, dup := repoLine[repository.String()]; dup {
-				return Config{}, nil, fmt.Errorf("line %d: duplicate repo %s (first at line %d)", line, repository, first)
-			}
-			repoLine[repository.String()] = line
-			path, err := expand(fields[2], home)
-			if err != nil {
-				return Config{}, nil, fmt.Errorf("line %d: %w", line, err)
-			}
-			cfg.Repos = append(cfg.Repos, Repo{Repository: repository, Path: path})
-		default:
-			warnings = append(warnings, fmt.Sprintf("line %d: unknown directive %q", line, fields[0]))
-		}
-	}
-	if err := scanner.Err(); err != nil {
+	var file configFile
+	meta, err := toml.NewDecoder(r).Decode(&file)
+	if err != nil {
 		return Config{}, nil, err
 	}
-	return cfg, warnings, nil
-}
 
-// stripComment removes a trailing # comment. A # starts a comment only at the
-// start of a line or after whitespace, so paths may contain one.
-func stripComment(line string) string {
-	for i := range len(line) {
-		if line[i] == '#' && (i == 0 || line[i-1] == ' ' || line[i-1] == '\t') {
-			return line[:i]
+	var cfg Config
+	for _, path := range file.Roots {
+		expanded, err := expand(path, home)
+		if err != nil {
+			return Config{}, nil, fmt.Errorf("roots: %w", err)
 		}
+		cfg.Roots = append(cfg.Roots, expanded)
 	}
-	return line
+
+	names := make([]string, 0, len(file.Repos))
+	for name := range file.Repos {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	key := make(map[string]string, len(names))
+	for _, name := range names {
+		repository, err := ref.ParseRepository(name)
+		if err != nil {
+			return Config{}, nil, fmt.Errorf("repos: %w", err)
+		}
+		if first, dup := key[repository.String()]; dup {
+			return Config{}, nil, fmt.Errorf("repos: duplicate repository %s (%q and %q)", repository, first, name)
+		}
+		key[repository.String()] = name
+		path, err := expand(file.Repos[name], home)
+		if err != nil {
+			return Config{}, nil, fmt.Errorf("repos.%s: %w", name, err)
+		}
+		cfg.Repos = append(cfg.Repos, Repo{Repository: repository, Path: path})
+	}
+
+	var warnings []string
+	for _, undecoded := range meta.Undecoded() {
+		warnings = append(warnings, fmt.Sprintf("unknown key %q", undecoded.String()))
+	}
+	return cfg, warnings, nil
 }
 
 // expand replaces a leading ~ with home.

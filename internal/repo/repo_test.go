@@ -181,7 +181,7 @@ func TestResolveExplicitMappingInvalid(t *testing.T) {
 			if got := exit.Code(err); got != exit.NoClone {
 				t.Errorf("exit code = %d, want %d", got, exit.NoClone)
 			}
-			for _, want := range []string{path, `"repo"`, testConfigPath} {
+			for _, want := range []string{path, `"repos"`, testConfigPath} {
 				if !strings.Contains(err.Error(), want) {
 					t.Errorf("error = %q, want it to contain %q", err, want)
 				}
@@ -199,7 +199,7 @@ func TestResolveNoClone(t *testing.T) {
 	if got := exit.Code(err); got != exit.NoClone {
 		t.Errorf("exit code = %d, want %d", got, exit.NoClone)
 	}
-	for _, want := range []string{"no local clone found", `repo owner/repo <path>`, testConfigPath} {
+	for _, want := range []string{"no local clone found", `"owner/repo"`, "[repos]", testConfigPath} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error = %q, want it to contain %q", err, want)
 		}

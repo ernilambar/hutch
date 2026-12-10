@@ -76,8 +76,8 @@ func prepareOptions(t *testing.T, runner run.Runner) (Options, string, string) {
 	if err := os.MkdirAll(filepath.Join(clone, ".git"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	config := "repo owner/repo " + clone + "\n"
-	if err := os.WriteFile(filepath.Join(home, "config"), []byte(config), 0o600); err != nil {
+	config := "[repos]\n\"owner/repo\" = \"" + clone + "\"\n"
+	if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	opts := Options{

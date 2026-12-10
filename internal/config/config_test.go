@@ -26,7 +26,7 @@ func TestResolve(t *testing.T) {
 			name: "home only",
 			env:  map[string]string{"HOME": "/home/u"},
 			want: Paths{
-				Config: filepath.Join("/home/u", ".config", app.DirName, "config"),
+				Config: filepath.Join("/home/u", ".config", app.DirName, "config.toml"),
 				Data:   filepath.Join("/home/u", ".local", "share", app.DirName),
 			},
 		},
@@ -38,7 +38,7 @@ func TestResolve(t *testing.T) {
 				"XDG_DATA_HOME":   "/data",
 			},
 			want: Paths{
-				Config: filepath.Join("/cfg", app.DirName, "config"),
+				Config: filepath.Join("/cfg", app.DirName, "config.toml"),
 				Data:   filepath.Join("/data", app.DirName),
 			},
 		},
@@ -49,7 +49,7 @@ func TestResolve(t *testing.T) {
 				"XDG_CONFIG_HOME": "/cfg",
 			},
 			want: Paths{
-				Config: filepath.Join("/cfg", app.DirName, "config"),
+				Config: filepath.Join("/cfg", app.DirName, "config.toml"),
 				Data:   filepath.Join("/home/u", ".local", "share", app.DirName),
 			},
 		},
@@ -62,7 +62,7 @@ func TestResolve(t *testing.T) {
 				app.EnvHome:       "/tmp/home",
 			},
 			want: Paths{
-				Config: filepath.Join("/tmp/home", "config"),
+				Config: filepath.Join("/tmp/home", "config.toml"),
 				Data:   filepath.Join("/tmp/home", "data"),
 			},
 		},
@@ -70,7 +70,7 @@ func TestResolve(t *testing.T) {
 			name: "home override without home",
 			env:  map[string]string{app.EnvHome: "/tmp/home"},
 			want: Paths{
-				Config: filepath.Join("/tmp/home", "config"),
+				Config: filepath.Join("/tmp/home", "config.toml"),
 				Data:   filepath.Join("/tmp/home", "data"),
 			},
 		},
@@ -112,11 +112,14 @@ func TestParse(t *testing.T) {
 		{
 			name: "roots and repos",
 			config: `# Folders to scan
-root ~/code
-root ~/work   # inline comment
+roots = [
+  "~/code",
+  "~/work", # inline comment
+]
 
-repo MyOrg/API  ~/code/api
-repo myorg/web  /srv/web
+[repos]
+"MyOrg/API" = "~/code/api"
+"myorg/web" = "/srv/web"
 `,
 			home: home,
 			want: Config{
@@ -129,32 +132,32 @@ repo myorg/web  /srv/web
 		},
 		{
 			name:     "home alone",
-			config:   "root ~\n",
+			config:   `roots = ["~"]`,
 			home:     home,
 			want:     Config{Roots: []string{"/home/u"}},
 			warnings: nil,
 		},
 		{
 			name:   "hash inside path",
-			config: "root /tmp/co#de\n",
+			config: `roots = ["/tmp/co#de"]`,
 			home:   home,
 			want:   Config{Roots: []string{"/tmp/co#de"}},
 		},
 		{
-			name:   "unquoted hash directive",
-			config: "root ~/code\n#repo owner/repo ~/code/repo\n",
+			name:   "space inside path",
+			config: `roots = ["/tmp/my code"]`,
 			home:   home,
-			want:   Config{Roots: []string{"/home/u/code"}},
+			want:   Config{Roots: []string{"/tmp/my code"}},
 		},
 		{
 			name:   "no tilde user expansion",
-			config: "root ~other/code\n",
+			config: `roots = ["~other/code"]`,
 			home:   home,
 			want:   Config{Roots: []string{"~other/code"}},
 		},
 		{
 			name:     "crlf and blank lines",
-			config:   "\r\nroot ~/code\r\n\r\n",
+			config:   "\r\nroots = [\"~/code\"]\r\n\r\n",
 			home:     home,
 			want:     Config{Roots: []string{"/home/u/code"}},
 			warnings: nil,
@@ -167,53 +170,47 @@ repo myorg/web  /srv/web
 			warnings: nil,
 		},
 		{
-			name:     "unknown directive warns",
-			config:   "root ~/code\n\nlauncher claude\nretention_days 30\n",
+			name:     "unknown keys warn",
+			config:   "roots = [\"~/code\"]\nlauncher = \"claude\"\nretention_days = 30\n",
 			home:     home,
 			want:     Config{Roots: []string{"/home/u/code"}},
-			warnings: []string{`line 3: unknown directive "launcher"`, `line 4: unknown directive "retention_days"`},
+			warnings: []string{`unknown key "launcher"`, `unknown key "retention_days"`},
 		},
 		{
-			name:    "root without path",
-			config:  "root\n",
+			name:    "malformed toml",
+			config:  "roots = [\n",
 			home:    home,
-			wantErr: "line 1: root needs exactly one path",
+			wantErr: "toml:",
 		},
 		{
-			name:    "root with two paths",
-			config:  "root ~/a ~/b\n",
+			name:    "roots not a list",
+			config:  "roots = \"~/code\"\n",
 			home:    home,
-			wantErr: "line 1: root needs exactly one path",
-		},
-		{
-			name:    "repo without path",
-			config:  "repo owner/repo\n",
-			home:    home,
-			wantErr: "line 1: repo needs a repository and a path",
-		},
-		{
-			name:    "repo with extra field",
-			config:  "repo owner/repo /a /b\n",
-			home:    home,
-			wantErr: "line 1: repo needs a repository and a path",
+			wantErr: "roots",
 		},
 		{
 			name:    "invalid repo",
-			config:  "repo owner/repo#1 /a\n",
+			config:  "[repos]\n\"owner/repo#1\" = \"/a\"\n",
 			home:    home,
-			wantErr: "line 1: invalid repository",
+			wantErr: "invalid repository",
 		},
 		{
 			name:    "duplicate repo",
-			config:  "repo Owner/Repo /a\nrepo owner/repo /b\n",
+			config:  "[repos]\n\"Owner/Repo\" = \"/a\"\n\"owner/repo\" = \"/b\"\n",
 			home:    home,
-			wantErr: "line 2: duplicate repo owner/repo (first at line 1)",
+			wantErr: `repos: duplicate repository owner/repo ("Owner/Repo" and "owner/repo")`,
 		},
 		{
 			name:    "tilde without home",
-			config:  "root ~/code\n",
+			config:  `roots = ["~/code"]`,
 			home:    "",
-			wantErr: "line 1: cannot expand ~: $HOME is unset",
+			wantErr: "roots: cannot expand ~: $HOME is unset",
+		},
+		{
+			name:    "repo tilde without home",
+			config:  "[repos]\n\"owner/repo\" = \"~/code\"\n",
+			home:    "",
+			wantErr: "repos.owner/repo: cannot expand ~: $HOME is unset",
 		},
 	}
 	for _, tt := range tests {
@@ -252,7 +249,7 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() missing file error: %v", err)
 	}
-	if want := filepath.Join(home, "config"); paths.Config != want {
+	if want := filepath.Join(home, "config.toml"); paths.Config != want {
 		t.Errorf("Config path = %q, want %q", paths.Config, want)
 	}
 	if len(cfg.Roots) != 0 || len(cfg.Repos) != 0 {
@@ -262,7 +259,7 @@ func TestLoad(t *testing.T) {
 		t.Errorf("warnings = %q, want none", warnings)
 	}
 
-	if err := os.WriteFile(paths.Config, []byte("root ~/code\nlauncher claude\n"), 0o600); err != nil {
+	if err := os.WriteFile(paths.Config, []byte("roots = [\"~/code\"]\nlauncher = \"claude\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	_, cfg, warnings, err = Load(env)
@@ -276,7 +273,7 @@ func TestLoad(t *testing.T) {
 		t.Errorf("warnings = %q, want one about launcher", warnings)
 	}
 
-	if err := os.WriteFile(paths.Config, []byte("repo nope\n"), 0o600); err != nil {
+	if err := os.WriteFile(paths.Config, []byte("[repos]\n\"nope\" = \"/tmp/x\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, _, err = Load(env); err == nil || !strings.Contains(err.Error(), paths.Config) {
