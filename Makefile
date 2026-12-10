@@ -8,7 +8,7 @@ SKILL_LINK := $(HOME)/.claude/skills/$(SKILL)
 # Paths where the literal app name is allowed.
 NAME_ALLOWED := ^(go\.mod|go\.sum|Makefile|README\.md|CHANGELOG\.md|LICENSE|cmd/tern/|internal/app/|skill/tern-review/)|(^|/)testdata/
 
-.PHONY: build test lint lint-name lint-root install
+.PHONY: build test lint lint-exec lint-name lint-root install
 
 build:
 	go build -o bin/$(BIN) $(PKG)
@@ -16,7 +16,7 @@ build:
 test:
 	go test -race ./...
 
-lint: lint-root lint-name
+lint: lint-root lint-name lint-exec
 	@out=$$(gofmt -l .); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
 	go vet ./...
 	golangci-lint run
@@ -28,6 +28,10 @@ lint-name:
 
 lint-root:
 	@out=$$(ls *.go 2>/dev/null); if [ -n "$$out" ]; then echo "no .go files allowed in root:"; echo "$$out"; exit 1; fi
+
+lint-exec:
+	@out=$$(grep -rn 'os/exec' --include='*.go' . | grep -v '^\./internal/run/'); \
+	if [ -n "$$out" ]; then echo "os/exec is only allowed in internal/run:"; echo "$$out"; exit 1; fi
 
 install:
 	go install $(PKG)
