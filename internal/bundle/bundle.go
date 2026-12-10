@@ -2,12 +2,15 @@
 package bundle
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ernilambar/tern/internal/exit"
@@ -49,6 +52,9 @@ type Meta struct {
 func Write(in Input) (string, error) {
 	m := in.Model
 	target := bundlePath(in.DataRoot, m.Repository.Owner, m.Repository.Repo, m.Number, m.PR.HeadRefOid)
+	if err := recoverBundle(target); err != nil {
+		return "", exit.Errorf(exit.Failure, "recover previous bundle: %v", err)
+	}
 	tmpRoot := filepath.Join(in.DataRoot, "tmp")
 	if err := os.MkdirAll(tmpRoot, 0o755); err != nil {
 		return "", exit.Errorf(exit.Failure, "create %s: %v", tmpRoot, err)
@@ -97,6 +103,56 @@ func copyReview(target, tmp string) error {
 	return os.WriteFile(filepath.Join(tmp, "review.md"), content, 0o644)
 }
 
+// recoverBundle restores the newest backup left by an interrupted swap, so a
+// crash between moving the old bundle aside and installing the new one does
+// not discard the previous review.
+func recoverBundle(target string) error {
+	if _, err := os.Stat(target); err == nil {
+		return nil
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	prDir := filepath.Dir(target)
+	entries, err := os.ReadDir(prDir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	prefix := filepath.Base(target) + ".old-"
+	newest := ""
+	var newestTime time.Time
+	for _, entry := range entries {
+		if !strings.HasPrefix(entry.Name(), prefix) {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		if newest == "" || info.ModTime().After(newestTime) {
+			newest = filepath.Join(prDir, entry.Name())
+			newestTime = info.ModTime()
+		}
+	}
+	if newest == "" {
+		return nil
+	}
+	return os.Rename(newest, target)
+}
+
+// uniqueSibling returns a currently unused path next to path, carrying kind so
+// a leftover from an interrupted run is identifiable.
+func uniqueSibling(path, kind string) (string, error) {
+	var random [8]byte
+	if _, err := rand.Read(random[:]); err != nil {
+		return "", err
+	}
+	return path + "." + kind + "-" + hex.EncodeToString(random[:]), nil
+}
+
 // place moves the finished bundle into prDir under name, replacing any
 // previous bundle and repointing the latest symlink.
 func place(tmp, prDir, name string) error {
@@ -104,30 +160,28 @@ func place(tmp, prDir, name string) error {
 		return err
 	}
 	target := filepath.Join(prDir, name)
-	old := target + ".old"
-
-	if err := os.RemoveAll(old); err != nil {
-		return err
-	}
-	backedUp := false
+	backup := ""
 	switch _, err := os.Stat(target); {
 	case err == nil:
-		if err := os.Rename(target, old); err != nil {
+		backup, err = uniqueSibling(target, "old")
+		if err != nil {
 			return err
 		}
-		backedUp = true
+		if err := os.Rename(target, backup); err != nil {
+			return err
+		}
 	case !errors.Is(err, fs.ErrNotExist):
 		return err
 	}
 
 	if err := os.Rename(tmp, target); err != nil {
-		if backedUp {
-			_ = os.Rename(old, target) //nolint:errcheck // restore best effort
+		if backup != "" {
+			_ = os.Rename(backup, target) //nolint:errcheck // restore best effort
 		}
 		return err
 	}
-	if backedUp {
-		_ = os.RemoveAll(old) //nolint:errcheck // the new bundle is in place
+	if backup != "" {
+		_ = os.RemoveAll(backup) //nolint:errcheck // the new bundle is in place
 	}
 	return repointLatest(prDir, name)
 }
@@ -135,8 +189,8 @@ func place(tmp, prDir, name string) error {
 // repointLatest atomically points prDir/latest at the bundle directory.
 func repointLatest(prDir, name string) error {
 	latest := filepath.Join(prDir, "latest")
-	tmpLink := filepath.Join(prDir, ".latest.tmp")
-	if err := os.Remove(tmpLink); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	tmpLink, err := uniqueSibling(filepath.Join(prDir, ".latest"), "tmp")
+	if err != nil {
 		return err
 	}
 	if err := os.Symlink(name, tmpLink); err != nil {

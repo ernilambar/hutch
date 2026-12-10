@@ -348,6 +348,40 @@ func TestWriteKeepsReview(t *testing.T) {
 	}
 }
 
+func TestWriteRecoversInterruptedSwap(t *testing.T) {
+	dataRoot := t.TempDir()
+	dir, err := Write(testInput(dataRoot))
+	if err != nil {
+		t.Fatalf("Write() error: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "review.md"), []byte("my verdict\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	backup := dir + ".old-deadbeef"
+	if err := os.Rename(dir, backup); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("bundle path should be missing before recovery: %v", err)
+	}
+
+	dir, err = Write(testInput(dataRoot))
+	if err != nil {
+		t.Fatalf("Write() error: %v", err)
+	}
+	content, err := os.ReadFile(filepath.Join(dir, "review.md"))
+	if err != nil {
+		t.Fatalf("review.md not recovered: %v", err)
+	}
+	if string(content) != "my verdict\n" {
+		t.Errorf("review.md = %q, want it recovered", content)
+	}
+	if _, err := os.Stat(backup); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("recovered backup still exists: %v", err)
+	}
+}
+
 func TestWriteLatestNewest(t *testing.T) {
 	dataRoot := t.TempDir()
 	first, err := Write(testInput(dataRoot))
