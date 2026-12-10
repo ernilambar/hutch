@@ -159,10 +159,6 @@ agent only needs the bundle path, the skill path, and a shell in the clone.
 
 Human messages go to stderr; `prepare` prints only the bundle path on stdout.
 
-## Author
-
-[Nilambar Sharma](https://nilambar.net/)
-
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) © [Nilambar Sharma](https://www.nilambar.net)
