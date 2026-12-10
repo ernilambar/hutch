@@ -4,17 +4,39 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ernilambar/tern/internal/app"
 	"github.com/ernilambar/tern/internal/exit"
+	runpkg "github.com/ernilambar/tern/internal/run"
 )
 
 const testVersion = "9.9.9"
 
-func run(t *testing.T, args ...string) (stdout, stderr string, code int) {
+func testOptions(t *testing.T) Options {
+	t.Helper()
+	home := t.TempDir()
+	return Options{
+		Runner: &runpkg.Fake{Responses: map[string]runpkg.Result{
+			runpkg.Key("gh", "--version"):      {Stdout: []byte("gh version 2.50.0\n")},
+			runpkg.Key("git", "--version"):     {Stdout: []byte("git version 2.40.0\n")},
+			runpkg.Key("gh", "auth", "status"): {},
+		}},
+		LookPath: func(name string) (string, error) { return "/usr/bin/" + name, nil },
+		Getenv: func(key string) string {
+			if key == "HOME" {
+				return home
+			}
+			return ""
+		},
+		Now: func() time.Time { return time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC) },
+	}
+}
+
+func runCLI(t *testing.T, args ...string) (stdout, stderr string, code int) {
 	t.Helper()
 	var out, errb bytes.Buffer
-	err := Run(testVersion, args, &out, &errb)
+	err := Run(testVersion, args, &out, &errb, testOptions(t))
 	return out.String(), errb.String(), exit.Code(err)
 }
 
@@ -32,7 +54,7 @@ func TestHelp(t *testing.T) {
 	}
 	for _, args := range cases {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
-			out, errOut, code := run(t, args...)
+			out, errOut, code := runCLI(t, args...)
 			if code != exit.OK {
 				t.Fatalf("code = %d, want 0; stderr: %s", code, errOut)
 			}
@@ -47,7 +69,7 @@ func TestHelp(t *testing.T) {
 }
 
 func TestRootHelpContent(t *testing.T) {
-	out, _, _ := run(t, "--help")
+	out, _, _ := runCLI(t, "--help")
 	for _, want := range []string{"<owner>/<repo>#<N>", "/pull/<N>", "Exit codes:", "prepare", "prompt"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("root help missing %q", want)
@@ -59,7 +81,7 @@ func TestRootHelpContent(t *testing.T) {
 }
 
 func TestVersion(t *testing.T) {
-	out, errOut, code := run(t, "--version")
+	out, errOut, code := runCLI(t, "--version")
 	if code != exit.OK || errOut != "" {
 		t.Fatalf("code = %d, stderr = %q", code, errOut)
 	}
@@ -72,24 +94,26 @@ func TestErrors(t *testing.T) {
 	tests := []struct {
 		name string
 		args []string
+		code int
 		want string
 	}{
-		{"unknown flag", []string{"--nope"}, "unknown flag"},
-		{"unknown subcommand flag", []string{"prepare", "--nope", "owner/repo#1"}, "unknown flag"},
-		{"no -v shorthand", []string{"-v"}, "unknown shorthand"},
-		{"typo subcommand", []string{"prepar"}, "invalid ref"},
-		{"completion disabled", []string{"completion"}, "invalid ref"},
-		{"too many args", []string{"a#1", "b#2"}, "accepts at most 1 arg"},
-		{"prepare missing ref", []string{"prepare"}, "accepts 1 arg"},
-		{"prompt invalid ref", []string{"prompt", "nope"}, "invalid ref"},
-		{"root stub", []string{"owner/repo#1"}, "not implemented"},
-		{"prepare stub", []string{"prepare", "https://github.com/o/r/pull/1"}, "not implemented"},
+		{"unknown flag", []string{"--nope"}, exit.Usage, "unknown flag"},
+		{"unknown subcommand flag", []string{"prepare", "--nope", "owner/repo#1"}, exit.Usage, "unknown flag"},
+		{"no -v shorthand", []string{"-v"}, exit.Usage, "unknown shorthand"},
+		{"typo subcommand", []string{"prepar"}, exit.Usage, "invalid ref"},
+		{"completion disabled", []string{"completion"}, exit.Usage, "invalid ref"},
+		{"too many args", []string{"a#1", "b#2"}, exit.Usage, "accepts at most 1 arg"},
+		{"prepare missing ref", []string{"prepare"}, exit.Usage, "accepts 1 arg"},
+		{"prompt invalid ref", []string{"prompt", "nope"}, exit.Usage, "invalid ref"},
+		{"prepare invalid ref", []string{"prepare", "nope"}, exit.Usage, "invalid ref"},
+		{"root stub", []string{"owner/repo#1"}, exit.Usage, "not implemented"},
+		{"prepare without clone", []string{"prepare", "https://github.com/o/r/pull/1"}, exit.NoClone, "no local clone found"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			out, errOut, code := run(t, tt.args...)
-			if code != exit.Usage {
-				t.Errorf("code = %d, want %d", code, exit.Usage)
+			out, errOut, code := runCLI(t, tt.args...)
+			if code != tt.code {
+				t.Errorf("code = %d, want %d", code, tt.code)
 			}
 			if out != "" {
 				t.Errorf("stdout not empty: %q", out)
@@ -100,7 +124,7 @@ func TestErrors(t *testing.T) {
 			if n := strings.Count(errOut, app.Name+": "); n != 1 {
 				t.Errorf("error printed %d times: %q", n, errOut)
 			}
-			if !strings.Contains(errOut, "see '"+app.Name+" --help'") {
+			if tt.code == exit.Usage && !strings.Contains(errOut, "see '"+app.Name+" --help'") {
 				t.Errorf("stderr missing help hint: %q", errOut)
 			}
 		})

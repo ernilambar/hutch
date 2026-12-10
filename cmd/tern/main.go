@@ -12,7 +12,7 @@ import (
 var version = "0.1.0"
 
 func main() {
-	if err := cli.Run(version, os.Args[1:], os.Stdout, os.Stderr); err != nil {
+	if err := cli.Run(version, os.Args[1:], os.Stdout, os.Stderr, cli.DefaultOptions()); err != nil {
 		os.Exit(exit.Code(err))
 	}
 }

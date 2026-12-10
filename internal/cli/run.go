@@ -4,19 +4,40 @@ package cli
 import (
 	"fmt"
 	"io"
+	"os"
+	"time"
 
 	"github.com/ernilambar/tern/internal/app"
 	"github.com/ernilambar/tern/internal/exit"
+	"github.com/ernilambar/tern/internal/run"
 )
+
+// Options are the process dependencies of the commands.
+type Options struct {
+	Runner   run.Runner
+	LookPath func(string) (string, error)
+	Getenv   func(string) string
+	Now      func() time.Time
+}
+
+// DefaultOptions returns the dependencies used in normal runs.
+func DefaultOptions() Options {
+	return Options{
+		Runner:   run.Exec{},
+		LookPath: run.LookPath,
+		Getenv:   os.Getenv,
+		Now:      time.Now,
+	}
+}
 
 // Run executes the command tree with args, writing output to stdout and
 // messages to stderr. A returned error has already been printed.
-func Run(version string, args []string, stdout, stderr io.Writer) error {
+func Run(version string, args []string, stdout, stderr io.Writer, opts Options) error {
 	if args == nil {
 		// cobra falls back to os.Args when args is nil.
 		args = []string{}
 	}
-	root := newRootCmd(version)
+	root := newRootCmd(version, opts)
 	root.SetArgs(args)
 	root.SetOut(stdout)
 	root.SetErr(stderr)

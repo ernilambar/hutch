@@ -8,7 +8,7 @@ import (
 	"github.com/ernilambar/tern/internal/ref"
 )
 
-func newRootCmd(version string) *cobra.Command {
+func newRootCmd(version string, opts Options) *cobra.Command {
 	root := &cobra.Command{
 		Use:   app.Name + " <ref>",
 		Short: "Prepare a GitHub pull request for AI-assisted review",
@@ -47,7 +47,7 @@ Exit codes:
 		return exit.Wrap(exit.Usage, err)
 	})
 
-	root.AddCommand(newPrepareCmd(), newPromptCmd())
+	root.AddCommand(newPrepareCmd(opts), newPromptCmd())
 	return root
 }
 
