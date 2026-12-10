@@ -6,7 +6,7 @@ DATA_DIR   := $(if $(TERN_HOME),$(TERN_HOME)/data,$(or $(XDG_DATA_HOME),$(HOME)/
 SKILL_LINK := $(HOME)/.claude/skills/$(SKILL)
 
 # Paths where the literal app name is allowed.
-NAME_ALLOWED := ^(go\.mod|go\.sum|Makefile|README\.md|CHANGELOG\.md|LICENSE|cmd/tern/|internal/app/|skill/tern-review/)|(^|/)testdata/
+NAME_ALLOWED := ^(go\.mod|go\.sum|Makefile|AGENTS\.md|CONTRIBUTING\.md|README\.md|CHANGELOG\.md|LICENSE|cmd/tern/|internal/app/|skill/tern-review/)|(^|/)testdata/
 
 .PHONY: build test lint lint-exec lint-name lint-root install
 
