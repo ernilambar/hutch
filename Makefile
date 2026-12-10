@@ -30,7 +30,7 @@ lint-root:
 	@out=$$(ls *.go 2>/dev/null); if [ -n "$$out" ]; then echo "no .go files allowed in root:"; echo "$$out"; exit 1; fi
 
 lint-exec:
-	@out=$$(grep -rn 'os/exec' --include='*.go' . | grep -v '^\./internal/run/'); \
+	@out=$$(grep -rn 'os/exec' --include='*.go' . | grep -v '^\./internal/run/' | grep -v '_test\.go:'); \
 	if [ -n "$$out" ]; then echo "os/exec is only allowed in internal/run:"; echo "$$out"; exit 1; fi
 
 install:

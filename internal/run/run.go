@@ -110,6 +110,10 @@ func commandError(name string, args []string, timeout time.Duration, ctxErr erro
 	return exit.Errorf(exit.Failure, "%s: %v", commandLine(name, args), ctxErr)
 }
 
+// LookPath reports the path of an executable, as exec.LookPath does. It keeps
+// executable lookup inside this package.
+func LookPath(name string) (string, error) { return exec.LookPath(name) }
+
 // environment returns the process environment with prompts disabled and any
 // ambient values for them replaced.
 func environment() []string {
