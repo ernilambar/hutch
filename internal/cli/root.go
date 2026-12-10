@@ -21,7 +21,7 @@ Pull request URL:
 Exit codes:
   0  success
   1  invalid arguments, pull request URL, or local state
-  2  gh or git missing, outdated or not authenticated
+  2  gh or git missing, outdated or not authenticated, or a doctor check failed
   3  pull request is merged or closed
   4  no local clone found for the repository
   5  unexpected gh or git failure`,
@@ -45,6 +45,6 @@ Exit codes:
 		return exit.Wrap(exit.Usage, err)
 	})
 
-	root.AddCommand(newPrepareCmd(opts), newPromptCmd(opts))
+	root.AddCommand(newPrepareCmd(opts), newPromptCmd(opts), newDoctorCmd(opts))
 	return root
 }

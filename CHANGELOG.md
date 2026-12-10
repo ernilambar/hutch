@@ -1,5 +1,8 @@
 # Changelog
 
+## X.X.X - YYYY-MM-DD
+- Added: doctor command checking gh, git, auth, config, data dir, mapped repos and the extracted skill.
+
 ## 0.1.0 - 2026-12-10
 - Added: project skeleton with help, version, exit codes, and the lint and test harness.
 - Added: config paths and TOML parser for `roots` and `[repos]`, plus strict PR, issue, and repository refs.

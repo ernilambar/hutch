@@ -46,6 +46,9 @@ tern prompt https://github.com/owner/repo/pull/123
 
 # the URL alone runs prompt
 tern https://github.com/owner/repo/pull/123
+
+# check the local setup
+tern doctor
 ```
 
 Run it from any directory; there is no need to `cd` into the clone.
@@ -87,6 +90,20 @@ uses the first match in `roots` order, warning about the others. An explicit
 
 When no clone matches, add a `[repos]` entry or clone the repository under a
 configured root; the error names the config file to edit.
+
+## Doctor
+
+`tern doctor` checks the local setup and prints one line per check:
+
+- `gh` and `git` are installed and meet the minimum versions.
+- `gh` is authenticated.
+- The config file parses. A missing file is fine; unknown keys are warnings.
+- The data directory is writable.
+- Every `[repos]` mapping is a clone with a matching remote.
+- The bundled skill is extracted under the data directory.
+
+The data directory and the skill are created when missing, so a fresh install
+becomes ready. Any failed check makes the command exit 2.
 
 ## Bundle
 
@@ -152,7 +169,7 @@ agent only needs the bundle path, the skill path, and a shell in the clone.
 | --- | --- |
 | 0 | Success |
 | 1 | Invalid arguments, ref, or local state (including a shallow clone) |
-| 2 | `gh` or `git` missing, outdated, or not authenticated |
+| 2 | `gh` or `git` missing, outdated, or not authenticated; a `doctor` check failed |
 | 3 | Pull request is merged or closed; nothing written |
 | 4 | No local clone found for the repository |
 | 5 | Unexpected `gh`, `git`, or filesystem failure |

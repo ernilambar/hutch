@@ -51,6 +51,8 @@ func TestHelp(t *testing.T) {
 		{"prepare", "owner/repo#1", "-h"},
 		{"prompt", "-h"},
 		{"prompt", "owner/repo#1", "--help"},
+		{"doctor", "--help"},
+		{"doctor", "-h"},
 	}
 	for _, args := range cases {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
@@ -70,7 +72,7 @@ func TestHelp(t *testing.T) {
 
 func TestRootHelpContent(t *testing.T) {
 	out, _, _ := runCLI(t, "--help")
-	for _, want := range []string{"Pull request URL:", "/pull/<N>", "Exit codes:", "prepare", "prompt"} {
+	for _, want := range []string{"Pull request URL:", "/pull/<N>", "Exit codes:", "prepare", "prompt", "doctor"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("root help missing %q", want)
 		}

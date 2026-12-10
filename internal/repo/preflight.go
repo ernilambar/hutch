@@ -30,22 +30,41 @@ func Preflight(ctx context.Context, runner run.Runner, lookPath func(string) (st
 		}
 	}
 
-	gh, err := toolVersion(ctx, runner, "gh")
-	if err != nil {
+	if _, err := CheckVersion(ctx, runner, "gh", MinGHVersion); err != nil {
 		return err
 	}
-	if olderThan(gh, MinGHVersion) {
-		return exit.Errorf(exit.Env, "gh %s is too old; %s or newer is required; upgrade gh", formatVersion(gh), MinGHVersion)
-	}
-
-	git, err := toolVersion(ctx, runner, "git")
-	if err != nil {
+	if _, err := CheckVersion(ctx, runner, "git", MinGitVersion); err != nil {
 		return err
 	}
-	if olderThan(git, MinGitVersion) {
-		return exit.Errorf(exit.Env, "git %s is too old; %s or newer is required; upgrade git", formatVersion(git), MinGitVersion)
-	}
+	return CheckAuth(ctx, runner)
+}
 
+// CheckTool checks that name is in PATH and at least minimum, returning the
+// version it reported. Failures are exit 2 errors that name the fix.
+func CheckTool(ctx context.Context, runner run.Runner, lookPath func(string) (string, error), name, minimum string) (string, error) {
+	if _, err := lookPath(name); err != nil {
+		return "", exit.Errorf(exit.Env, "%s not found in PATH; install %s and try again", name, name)
+	}
+	return CheckVersion(ctx, runner, name, minimum)
+}
+
+// CheckVersion checks the version reported by name --version. Failures are
+// exit 2 errors that name the fix.
+func CheckVersion(ctx context.Context, runner run.Runner, name, minimum string) (string, error) {
+	found, err := toolVersion(ctx, runner, name)
+	if err != nil {
+		return "", err
+	}
+	if olderThan(found, minimum) {
+		return "", exit.Errorf(exit.Env, "%s %s is too old; %s or newer is required; upgrade %s",
+			name, formatVersion(found), minimum, name)
+	}
+	return formatVersion(found), nil
+}
+
+// CheckAuth checks that gh is authenticated. A failure is an exit 2 error that
+// names the fix.
+func CheckAuth(ctx context.Context, runner run.Runner) error {
 	status, err := runner.Run(ctx, "", "gh", "auth", "status")
 	if err != nil {
 		return err
