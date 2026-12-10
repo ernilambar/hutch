@@ -1,12 +1,11 @@
 package cli
 
 import (
-	"strings"
-
 	"github.com/spf13/cobra"
 
 	"github.com/ernilambar/tern/internal/app"
 	"github.com/ernilambar/tern/internal/exit"
+	"github.com/ernilambar/tern/internal/ref"
 )
 
 func newRootCmd(version string) *cobra.Command {
@@ -54,9 +53,9 @@ Exit codes:
 
 // checkRef rejects arguments that cannot be a PR ref, so a mistyped
 // subcommand fails as an invalid ref.
-func checkRef(ref string) error {
-	if !strings.Contains(ref, "#") && !strings.Contains(ref, "/pull/") {
-		return exit.Errorf(exit.Usage, "invalid ref %q", ref)
+func checkRef(s string) error {
+	if _, err := ref.ParsePR(s); err != nil {
+		return exit.Wrap(exit.Usage, err)
 	}
 	return nil
 }
