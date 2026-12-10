@@ -335,3 +335,16 @@ func TestDiscussion(t *testing.T) {
 		}
 	})
 }
+
+func TestThreadsQuery(t *testing.T) {
+	client := newClient(nil)
+	query := client.threadsQuery(7)
+	for _, want := range []string{`repository(owner: "owner", name: "repo")`, "pullRequest(number: 7)", "reviewThreads(first: 100)"} {
+		if !strings.Contains(query, want) {
+			t.Errorf("threadsQuery() missing %q", want)
+		}
+	}
+	if strings.Contains(strings.ToLower(query), "mutation") {
+		t.Error("threadsQuery() must not contain a mutation")
+	}
+}

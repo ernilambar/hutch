@@ -96,7 +96,7 @@ func (c *Client) Discussion(ctx context.Context, number int) (Discussion, error)
 // threadsQuery is the GraphQL query for the first page of review threads.
 func (c *Client) threadsQuery(number int) string {
 	return fmt.Sprintf(`query {
-  repository(owner: %q, repo: %q) {
+  repository(owner: %q, name: %q) {
     pullRequest(number: %d) {
       reviewThreads(first: 100) {
         pageInfo { hasNextPage }

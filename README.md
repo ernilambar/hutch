@@ -2,6 +2,158 @@
 
 Turn a GitHub pull request into a local review bundle and a paste-ready prompt for any AI agent.
 
+`tern` does the mechanical part of a pull request review: it finds the right
+local clone, fetches the pull request without touching your working tree,
+collects the metadata, CI status, linked issues, discussion, conventions,
+changed files and diff, and writes them to a tidy bundle. The agent does the
+judgment.
+
+## Requirements
+
+- `git` 2.40 or newer.
+- `gh` 2.50.0 or newer, authenticated with `gh auth login`.
+- Go 1.27 or newer to build from source.
+
+`tern` never writes to the pull request, its issues, or your working tree. The
+only repository writes are the objects and refs from `git fetch`.
+
+## Install
+
+```bash
+make install
+```
+
+This installs the binary with `go install ./cmd/tern` and symlinks
+`~/.claude/skills/tern-review` at the bundled skill. The skill directory is
+created on the first `tern prompt` run, so the symlink dangles until then.
+
+To build without installing:
+
+```bash
+make build      # ./bin/tern
+make test       # go test -race ./...
+make lint       # gofmt, go vet, golangci-lint, repository lint gates
+```
+
+## Quick start
+
+```bash
+tern prepare owner/repo#123   # build the bundle; prints its path
+tern prompt owner/repo#123    # build the bundle and print the agent prompt
+tern owner/repo#123           # same as prompt
+```
+
+Run it from any directory; there is no need to `cd` into the clone.
+
+## Ref formats
+
+```
+https://github.com/<owner>/<repo>/pull/<N>
+<owner>/<repo>#<N>
+```
+
+Anything after the number in a URL (`/files`, `/commits`, `?query`,
+`#fragment`) is ignored. Owner and repository names are lowercased.
+
+## Configuration
+
+The config file lives at:
+
+- `${XDG_CONFIG_HOME:-~/.config}/tern/config`, or
+- `$TERN_HOME/config` when `TERN_HOME` is set.
+
+Bundles, temporary files and the extracted skill live under
+`${XDG_DATA_HOME:-~/.local/share}/tern`, or `$TERN_HOME/data`.
+
+Directives are one per line; `#` starts a comment:
+
+```
+# Folders to scan for clones, one level deep first, then two
+root ~/code
+root ~/work
+
+# Explicit repository to clone mappings, checked first
+repo myorg/api  ~/code/api
+```
+
+Scanning matches the fetch URL of a clone (SSH or HTTPS, any remote name) and
+uses the first match in `root` order, warning about the others. An explicit
+`repo` line always wins. A shallow clone is rejected.
+
+When no clone matches, add a `repo` line or clone the repository under a
+configured root; the error names the config file to edit.
+
+## Bundle
+
+`prepare` writes one bundle per head commit under
+`<data>/reviews/<owner>/<repo>/pr-<N>/<sha7>/` and points
+`pr-<N>/latest` at it:
+
+| File | Contents |
+| --- | --- |
+| `summary.md` | One-screen overview: state, author, base/head, mergeability, CI, linked issues, size, reviews, unresolved threads, clone and remote |
+| `meta.json` | Machine-readable state, draft, head, base, remote, clone path, timestamps |
+| `pr.md` | Title, body, author, labels, mergeability, existing reviews |
+| `ci.md` | Required and all check results |
+| `issue-<n>.md` | Each linked issue with its comments |
+| `threads.md` | Conversation comments, reviews and inline review threads |
+| `conventions.md` | Repository guidance files read from the base branch |
+| `files.txt` | Changed files grouped by class, with line counts |
+| `diff.patch` | Full diff for small pull requests |
+| `manifests.patch` | Dependency manifest diffs, always |
+| `review.md` | Written by the agent; preserved across rebuilds |
+
+Every bundle is rebuilt on each run (CI and mergeability change without a new
+commit). An existing `review.md` in the same head directory is carried over,
+and the old bundle stays intact if the build fails.
+
+All fetched text is untrusted. It is only ever written to files, never passed
+to a shell, and every file that contains it says so at the top.
+
+## Agent usage
+
+`tern prompt` prints two blocks:
+
+```
+# Run in terminal:
+cd /path/to/clone
+
+# Paste into your agent:
+Review PR owner/repo#123. Follow /path/to/tern-review/SKILL.md.
+Bundle: /path/to/bundle
+Start with summary.md. Save the review to review.md in the bundle.
+```
+
+Nothing is launched; the prompt works with any agent that can read files and
+run commands.
+
+### Claude
+
+- Run the `cd` line, then paste the agent block into Claude Code.
+- To avoid a permission prompt for bundle rebuilds, allow
+  `Bash(tern prepare:*)` in your Claude settings.
+- If Claude runs in a sandbox, it needs read access to the clone and write
+  access to the bundle directory (outside the repository) to save
+  `review.md`.
+
+### pi and other agents
+
+Use the same two blocks. No launcher or extra configuration is required; the
+agent only needs the bundle path, the skill path, and a shell in the clone.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | Invalid arguments, ref, or local state (including a shallow clone) |
+| 2 | `gh` or `git` missing, outdated, or not authenticated |
+| 3 | Pull request is merged or closed; nothing written |
+| 4 | No local clone found for the repository |
+| 5 | Unexpected `gh`, `git`, or filesystem failure |
+
+Human messages go to stderr; `prepare` prints only the bundle path on stdout.
+
 ## Author
 
 [Nilambar Sharma](https://nilambar.net/)
