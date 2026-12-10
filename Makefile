@@ -1,0 +1,35 @@
+BIN        := tern
+SKILL      := tern-review
+PKG        := ./cmd/tern
+MODULE     := github.com/ernilambar/tern
+DATA_DIR   := $(if $(TERN_HOME),$(TERN_HOME)/data,$(or $(XDG_DATA_HOME),$(HOME)/.local/share)/tern)
+SKILL_LINK := $(HOME)/.claude/skills/$(SKILL)
+
+# Paths where the literal app name is allowed.
+NAME_ALLOWED := ^(go\.mod|go\.sum|Makefile|README\.md|CHANGELOG\.md|LICENSE|cmd/tern/|internal/app/|skill/tern-review/)|(^|/)testdata/
+
+.PHONY: build test lint lint-name lint-root install
+
+build:
+	go build -o bin/$(BIN) $(PKG)
+
+test:
+	go test -race ./...
+
+lint: lint-root lint-name
+	@out=$$(gofmt -l .); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
+	go vet ./...
+	golangci-lint run
+
+lint-name:
+	@out=$$(git ls-files -co --exclude-standard | grep -vE '$(NAME_ALLOWED)' \
+		| xargs grep -nIiw '$(BIN)' /dev/null | sed 's#$(MODULE)##g' | grep -iw '$(BIN)'); \
+	if [ -n "$$out" ]; then echo "literal app name outside allowed paths:"; echo "$$out"; exit 1; fi
+
+lint-root:
+	@out=$$(ls *.go 2>/dev/null); if [ -n "$$out" ]; then echo "no .go files allowed in root:"; echo "$$out"; exit 1; fi
+
+install:
+	go install $(PKG)
+	mkdir -p $(dir $(SKILL_LINK))
+	ln -sfn $(DATA_DIR)/skill/$(SKILL) $(SKILL_LINK)

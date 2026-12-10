@@ -1,0 +1,18 @@
+// Command tern prepares GitHub pull requests for AI-assisted review.
+package main
+
+import (
+	"os"
+
+	"github.com/ernilambar/tern/internal/cli"
+	"github.com/ernilambar/tern/internal/exit"
+)
+
+// version is overridable at build time via -ldflags "-X main.version=...".
+var version = "0.1.0"
+
+func main() {
+	if err := cli.Run(version, os.Args[1:], os.Stdout, os.Stderr); err != nil {
+		os.Exit(exit.Code(err))
+	}
+}
