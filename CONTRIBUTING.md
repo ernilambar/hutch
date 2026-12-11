@@ -34,7 +34,9 @@ npx @nilambar/flatlog validate
 ## Changelog
 
 Add or update entries with `npx @nilambar/flatlog`; do not hand-edit the
-format. `npx @nilambar/flatlog validate` must pass before a pull request is
+format. Bullets start with `Added:`, `Changed:`, or `Fixed:` followed by a
+capitalized word; wrap lowercase names in backticks. The
+`npx @nilambar/flatlog validate` check must pass before a pull request is
 merged.
 
 ## Guidelines

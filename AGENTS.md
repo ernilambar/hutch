@@ -38,7 +38,9 @@ npx @nilambar/flatlog validate
   repository gates for the literal app name, root-level Go files, and `os/exec`.
 - `gofmt -w .` formats; `go build ./...` type-checks every package.
 - `CHANGELOG.md` is managed with `npx @nilambar/flatlog`; add entries with that
-  command, then run `npx @nilambar/flatlog validate`.
+  command, then run `npx @nilambar/flatlog validate`. Bullets start with
+  `Added:`, `Changed:`, or `Fixed:` followed by a capitalized word; wrap
+  lowercase names in backticks.
 
 ## Conventions
 
