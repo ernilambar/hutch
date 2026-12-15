@@ -1,7 +1,7 @@
 # Contributing
 
 Thanks for helping improve this project. It is a Go CLI that turns a GitHub
-pull request into a review bundle for an AI agent; it shells out only to `gh`
+pull request into a review bundle for an AI agent, shelling out only to `gh`
 and `git`.
 
 ## Setup
@@ -16,8 +16,8 @@ go mod download
 make build
 ```
 
-No external services are needed: `gh` is faked in tests and `git` runs against
-fixtures in temporary directories.
+Tests fake `gh` with `testdata/` JSON and run real `git` fixtures in temporary
+directories. No external services are needed.
 
 ## Checks
 
@@ -31,27 +31,39 @@ make build
 npx @nilambar/flatlog validate
 ```
 
+## Manual testing
+
+For a quick smoke test before opening a pull request:
+
+```bash
+make build
+./bin/hutch --help
+./bin/hutch --version
+./bin/hutch doctor
+./bin/hutch https://github.com/owner/repo/pull/123
+./bin/hutch --bundle-dir owner/repo#123
+```
+
 ## Changelog
 
-Add or update entries with `npx @nilambar/flatlog`; do not hand-edit the
-format. Bullets start with `Added:`, `Changed:`, or `Fixed:` followed by a
-capitalized word; wrap lowercase names in backticks. The
-`npx @nilambar/flatlog validate` check must pass before a pull request is
-merged.
+Add entries with `npx @nilambar/flatlog`; do not hand-edit the format.
+Bullets start with `Added:`, `Changed:`, or `Fixed:` followed by a capitalized
+word; wrap lowercase names in backticks. `npx @nilambar/flatlog validate` must
+pass before merge.
 
 ## Guidelines
 
 - Read `AGENTS.md`; it documents the architecture and the rules lint cannot
   check.
-- Keep changes focused: one behavior change per pull request, with tests next
-  to the code.
+- Keep changes focused: one behavior change per pull request, with tests beside
+  the code.
 - Keep the tool read-only: never post, merge, or edit on GitHub, and never
   write inside a working tree. Fetched pull request text is untrusted.
 - Use a short imperative commit subject without conventional prefixes.
-- Describe what changed, why, and how you verified it in the pull request.
+- Describe what changed, why, and how you verified it.
 
 ## Issues
 
-Include the output of `./bin/hutch --version`, the command you ran, and what you
-expected. Do not paste tokens, private repository data, or bundle contents you
-cannot share.
+Include `./bin/hutch --version`, the command you ran, and what you expected.
+Do not paste tokens, private repository data, or bundle contents you cannot
+share.
