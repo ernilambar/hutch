@@ -12,7 +12,6 @@ judgment.
 
 - `git` 2.40 or newer.
 - `gh` 2.50.0 or newer, authenticated with `gh auth login`.
-- Go 1.27 or newer to build from source.
 
 Hutch never writes to the pull request, its issues, or your working tree.
 Repository writes are limited to `git fetch` writing objects and explicit
@@ -22,16 +21,21 @@ remote-tracking refs, or recurse into submodules.
 
 ## Install
 
+Download the executable for your platform from
+[GitHub Releases](https://github.com/ernilambar/hutch/releases), make it
+executable, and put it on your `PATH`. Then check the setup:
+
 ```bash
-make install
+hutch doctor
 ```
 
-This installs the binary with `go install ./cmd/hutch` and symlinks
-`~/.claude/skills/hutch-review` at the bundled skill. The skill directory is
-created by `hutch doctor` or the first `hutch <ref>` run without
-`--build-dir`, so the symlink dangles until then.
+The binary is self-contained: the review skill and its references are embedded
+in the executable and extracted to the data directory on first use. There is
+no separate skill install or agent configuration step.
 
-To build without installing:
+## Build from source
+
+Requires Go 1.27 or newer.
 
 ```bash
 make build      # ./bin/hutch

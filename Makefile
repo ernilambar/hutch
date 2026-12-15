@@ -1,14 +1,11 @@
 BIN        := hutch
-SKILL      := hutch-review
 PKG        := ./cmd/hutch
 MODULE     := github.com/ernilambar/hutch
-DATA_DIR   := $(if $(HUTCH_HOME),$(HUTCH_HOME)/data,$(or $(XDG_DATA_HOME),$(HOME)/.local/share)/hutch)
-SKILL_LINK := $(HOME)/.claude/skills/$(SKILL)
 
 # Paths where the literal app name is allowed.
 NAME_ALLOWED := ^(go\.mod|go\.sum|Makefile|AGENTS\.md|CONTRIBUTING\.md|README\.md|CHANGELOG\.md|LICENSE|cmd/hutch/|internal/app/|skill/hutch-review/)|(^|/)testdata/
 
-.PHONY: build test lint lint-exec lint-name lint-root install
+.PHONY: build test lint lint-exec lint-name lint-root
 
 build:
 	go build -o bin/$(BIN) $(PKG)
@@ -32,8 +29,3 @@ lint-root:
 lint-exec:
 	@out=$$(grep -rn 'os/exec' --include='*.go' . | grep -v '^\./internal/run/' | grep -v '_test\.go:'); \
 	if [ -n "$$out" ]; then echo "os/exec is only allowed in internal/run:"; echo "$$out"; exit 1; fi
-
-install:
-	go install $(PKG)
-	mkdir -p $(dir $(SKILL_LINK))
-	ln -sfn $(DATA_DIR)/skill/$(SKILL) $(SKILL_LINK)
