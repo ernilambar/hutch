@@ -28,6 +28,8 @@
 - Fixed: Tighten docs, composite action, lockfile, and manifest classification
 - Fixed: Note when the pull request head moves while checks are being read
 - Fixed: Mark `conventions.md` as base-branch guidance without the PR-author note
+- Fixed: Reject combined `gh api` short flags, GraphQL mutations in any operation, and abbreviated git pager and output options
+- Fixed: Keep interrupted bundle swap backups and unrelated files when pruning
 
 ## 0.1.0 - 2026-12-10
 - Added: Project skeleton with help, version, exit codes, and the lint and test harness.

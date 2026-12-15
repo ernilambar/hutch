@@ -244,6 +244,7 @@ func Prune(dataRoot, owner, repo string, number int, currentHeadOID string, now 
 		kept[reviewed.name] = true
 	}
 	var removed []string
+	removedKeys := map[string]bool{}
 	for _, head := range heads {
 		if kept[head.name] {
 			continue
@@ -252,9 +253,20 @@ func Prune(dataRoot, owner, repo string, number int, currentHeadOID string, now 
 			return removed, err
 		}
 		removed = append(removed, head.name)
+		removedKeys[head.name] = true
 	}
+	// A swap backup is only stale once its bundle is installed again or was
+	// pruned. A backup without an installed bundle is left for recoverBundle.
 	for _, entry := range entries {
-		if strings.Contains(entry.Name(), ".old-") {
+		key, _, ok := strings.Cut(entry.Name(), ".old-")
+		if !ok || !isOIDKey(key) {
+			continue
+		}
+		installed := false
+		if info, err := os.Stat(filepath.Join(prDir, key)); err == nil && info.IsDir() {
+			installed = true
+		}
+		if installed || removedKeys[key] {
 			_ = os.RemoveAll(filepath.Join(prDir, entry.Name()))
 		}
 	}

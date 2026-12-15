@@ -108,11 +108,21 @@ func checkGitFetch(args []string) error {
 
 func checkGitOutput(subcommand string, args []string) error {
 	for _, arg := range args {
-		if arg == "--output" || strings.HasPrefix(arg, "--output=") {
+		if abbreviates(arg, "output") {
 			return fmt.Errorf("%s option %q is not allowed", subcommand, arg)
 		}
 	}
 	return nil
+}
+
+// abbreviates reports whether arg names the long option long, in full or as
+// the unique prefix git accepts, with or without an attached value.
+func abbreviates(arg, long string) bool {
+	if !strings.HasPrefix(arg, "--") {
+		return false
+	}
+	name, _, _ := strings.Cut(strings.TrimPrefix(arg, "--"), "=")
+	return name != "" && strings.HasPrefix(long, name)
 }
 
 func checkGitGrep(args []string) error {
@@ -124,7 +134,7 @@ func checkGitGrep(args []string) error {
 			continue
 		}
 		if strings.HasPrefix(arg, "--") {
-			if arg == "--open-files-in-pager" || strings.HasPrefix(arg, "--open-files-in-pager=") {
+			if abbreviates(arg, "open-files-in-pager") {
 				return fmt.Errorf("grep option %q is not allowed", arg)
 			}
 			continue
@@ -170,8 +180,8 @@ func checkGH(args []string) error {
 	return fmt.Errorf("subcommand %q is not allowed", strings.Join(args[:2], " "))
 }
 
-// checkAPI allows GET requests and GraphQL queries whose query document does
-// not start with a mutation operation. Typed fields and file input are
+// checkAPI allows GET requests and GraphQL queries whose query document has no
+// mutation operation. Typed fields and file input are
 // rejected because their content cannot be verified to be a static query.
 func checkAPI(args []string) error {
 	if len(args) == 0 {
@@ -181,6 +191,8 @@ func checkAPI(args []string) error {
 	for i := range args {
 		arg := args[i]
 		switch {
+		case isShortCluster(arg):
+			return fmt.Errorf("combined short flags %q are not allowed", arg)
 		case arg == "-X" || arg == "--method":
 			if i+1 >= len(args) {
 				return fmt.Errorf("%s needs a value", arg)
@@ -259,28 +271,79 @@ func graphqlQueries(args []string) []string {
 	return queries
 }
 
-// hasMutationOperation reports whether the first GraphQL operation keyword is
-// mutation, skipping leading whitespace, commas and comments.
+// hasMutationOperation reports whether any top-level operation in the
+// document is a mutation. Comments and strings are skipped, and names inside
+// braces, parentheses or brackets are ignored, so a later operation selected
+// with operationName cannot hide a mutation.
 func hasMutationOperation(query string) bool {
 	query = strings.TrimPrefix(query, "\ufeff")
+	depth := 0
 	for i := 0; i < len(query); {
-		switch query[i] {
-		case ' ', '\t', '\r', '\n', ',':
-			i++
-			continue
-		case '#':
+		c := query[i]
+		switch {
+		case c == '#':
 			for i < len(query) && query[i] != '\n' {
 				i++
 			}
-			continue
-		}
-		start := i
-		for i < len(query) && isGraphQLNameByte(query[i]) {
+		case strings.HasPrefix(query[i:], `"""`):
+			end := blockStringEnd(query, i+3)
+			if end < 0 {
+				return true
+			}
+			i = end + 3
+		case c == '"':
+			i++
+			for i < len(query) && query[i] != '"' && query[i] != '\n' {
+				if query[i] == '\\' {
+					i++
+				}
+				i++
+			}
+			i++
+		case c == '{' || c == '(' || c == '[':
+			depth++
+			i++
+		case c == '}' || c == ')' || c == ']':
+			depth--
+			i++
+		case isGraphQLNameByte(c):
+			start := i
+			for i < len(query) && isGraphQLNameByte(query[i]) {
+				i++
+			}
+			if depth <= 0 && query[start:i] == "mutation" {
+				return true
+			}
+		default:
 			i++
 		}
-		return query[start:i] == "mutation"
 	}
 	return false
+}
+
+// blockStringEnd returns the index of the closing """ of a block string
+// starting at from, skipping escaped \""" sequences, or -1 when unterminated.
+func blockStringEnd(query string, from int) int {
+	for i := from; i+3 <= len(query); i++ {
+		if query[i] == '\\' && strings.HasPrefix(query[i+1:], `"""`) {
+			i += 3
+			continue
+		}
+		if strings.HasPrefix(query[i:], `"""`) {
+			return i
+		}
+	}
+	return -1
+}
+
+// isShortCluster reports whether arg combines several gh short flags, such as
+// -if or -iXPOST. Only a single value-taking short flag with an attached value
+// is accepted, because a cluster can hide a field or method flag.
+func isShortCluster(arg string) bool {
+	if len(arg) <= 2 || arg[0] != '-' || arg[1] == '-' {
+		return false
+	}
+	return !strings.ContainsRune("fFXHpqt", rune(arg[1]))
 }
 
 func isGraphQLNameByte(c byte) bool {

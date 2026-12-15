@@ -591,8 +591,21 @@ func TestPrune(t *testing.T) {
 	if err := os.MkdirAll(backupDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	backupFile := filepath.Join(prDir, "stray.old-1")
-	if err := os.WriteFile(backupFile, []byte("old\n"), 0o644); err != nil {
+	installedBackup := filepath.Join(prDir, keys[5]+".old-cafef00d")
+	if err := os.MkdirAll(installedBackup, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// A backup whose bundle is not installed is an interrupted swap: it holds
+	// the only copy of that review and must survive for recoverBundle.
+	interrupted := filepath.Join(prDir, strings.Repeat("9", 12)+".old-feedface")
+	if err := os.MkdirAll(interrupted, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(interrupted, "review.md"), []byte("only copy\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	strayFile := filepath.Join(prDir, "stray.old-1")
+	if err := os.WriteFile(strayFile, []byte("old\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	for i, key := range keys {
@@ -639,7 +652,7 @@ func TestPrune(t *testing.T) {
 			t.Errorf("kept bundle %s missing: %v", kept, err)
 		}
 	}
-	for _, gone := range []string{backupDir, backupFile, filepath.Join(tmpRoot, "bundle-old")} {
+	for _, gone := range []string{backupDir, installedBackup, filepath.Join(tmpRoot, "bundle-old")} {
 		if _, err := os.Stat(gone); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("%s still exists: %v", gone, err)
 		}
@@ -647,6 +660,8 @@ func TestPrune(t *testing.T) {
 	for _, kept := range []string{
 		filepath.Join(prDir, "notes"),
 		filepath.Join(prDir, "stray.txt"),
+		strayFile,
+		filepath.Join(interrupted, "review.md"),
 		filepath.Join(tmpRoot, "bundle-new"),
 		filepath.Join(tmpRoot, "other-old"),
 	} {
