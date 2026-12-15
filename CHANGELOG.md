@@ -1,6 +1,6 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
+## 0.1.0 - 2026-12-16
 - Added: Build a review bundle and paste-ready prompt from a pull request URL or `owner/repo#N` ref.
 - Added: The `--build-dir` and `--bundle-dir` flags print the bundle folder, with or without rebuilding.
 - Added: Clone lookup from `roots` and `[repos]` config, checked by the `doctor` command.

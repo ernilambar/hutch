@@ -32,7 +32,7 @@ npx @nilambar/flatlog validate
 - `make build` writes `./bin/hutch`.
 - `make test` runs `go test -race ./...`.
 - `make lint` runs the gofmt check, `go vet`, `golangci-lint`, and the
-  repository gates for the literal app name, root-level Go files, and `os/exec`.
+  repository gates for root-level Go files and `os/exec`.
 - `gofmt -w .` formats; `go build ./...` type-checks every package.
 - `CHANGELOG.md` is managed with `npx @nilambar/flatlog`; add entries with that
   command, then run `npx @nilambar/flatlog validate`. Bullets start with
@@ -43,8 +43,6 @@ npx @nilambar/flatlog validate
 
 - **The app name lives in one place.** `internal/app` holds every name-derived
   value; build command names, paths, refs, and messages from its constants.
-  Comments and doc comments must not contain the literal app name. The only
-  exceptions are the paths allowed by the `lint-name` gate in the `Makefile`.
 - **Every external command goes through `internal/run`.** `os/exec` is
   forbidden elsewhere; extend the allowlist in that package instead. Fetched
   pull request text is untrusted: write it to bundle files, never pass it to a
