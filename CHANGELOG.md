@@ -7,8 +7,8 @@
 - Added: Clone resolution from `repos` or `roots`, with preflight checks and a `doctor` command.
 - Added: Pull request collection: metadata gate, CI, linked issues, threads, refs, changed files, and conventions.
 - Added: Atomic review bundles with classification, size limit, kept `review.md`, and `latest`.
-- Added: `prepare` writes bundles, and re-reviews add `inter-diff.patch`.
+- Added: The root command writes bundles, `--path-only` prints only the path, and re-reviews add `inter-diff.patch`.
 - Added: Bundle metadata records base and merge base; bundle directories and pull request refs use 12-character commits.
 - Added: Keep the newest five bundles per pull request and prune old bundles and refs.
-- Added: Embedded review skill and `prompt`, which prints the terminal and agent blocks.
+- Added: Embedded review skill and the paste-ready prompt printed by the root command.
 - Added: README and 0.1.0 notes for install, config, `owner/repo#N` refs, bundle layout, agent usage, and exit codes.

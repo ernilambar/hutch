@@ -146,7 +146,7 @@ func prepareOptions(t *testing.T, runner run.Runner) (Options, string, string) {
 func TestPrepareWritesBundle(t *testing.T) {
 	opts, home, _ := prepareOptions(t, &scriptedRunner{pr: metadataJSON("OPEN")})
 	var stdout, stderr bytes.Buffer
-	if err := Run(context.Background(), "test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+	if err := Run(context.Background(), "test", []string{"--path-only", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
 		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
 	}
 	if stderr.Len() != 0 {
@@ -222,7 +222,7 @@ func TestPrepareDiffExcludesNonMeasuredFiles(t *testing.T) {
 			runner := &scriptedRunner{pr: metadataJSON("OPEN"), numstat: tt.numstat}
 			opts, home, _ := prepareOptions(t, runner)
 			var stdout, stderr bytes.Buffer
-			if err := Run(context.Background(), "test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+			if err := Run(context.Background(), "test", []string{"--path-only", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
 				t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
 			}
 			dir := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", prepareHead[:12])
@@ -259,7 +259,7 @@ func TestPrepareUsesRefreshedBase(t *testing.T) {
 	}
 	opts, home, _ := prepareOptions(t, runner)
 	var stdout, stderr bytes.Buffer
-	if err := Run(context.Background(), "test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+	if err := Run(context.Background(), "test", []string{"--path-only", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
 		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
 	}
 	dir := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", headB[:12])
@@ -293,7 +293,7 @@ func TestPrepareNotesMovedHead(t *testing.T) {
 	runner := &scriptedRunner{pr: metadataJSON("OPEN"), headOID: moved}
 	opts, home, _ := prepareOptions(t, runner)
 	var stdout, stderr bytes.Buffer
-	if err := Run(context.Background(), "test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+	if err := Run(context.Background(), "test", []string{"--path-only", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
 		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
 	}
 	dir := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", prepareHead[:12])
@@ -329,7 +329,7 @@ func TestPrepareReReview(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if err := Run(context.Background(), "test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+	if err := Run(context.Background(), "test", []string{"--path-only", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
 		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
 	}
 	dir := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", prepareHead[:12])
@@ -383,7 +383,7 @@ func TestPreparePrunesOldBundlesAndRefs(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if err := Run(context.Background(), "test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+	if err := Run(context.Background(), "test", []string{"--path-only", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
 		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
 	}
 	if _, err := os.Stat(filepath.Join(prDir, prepareHead[:12])); err != nil {
@@ -414,10 +414,36 @@ func TestPreparePrunesOldBundlesAndRefs(t *testing.T) {
 	}
 }
 
+func TestPathOnlyFlagAfterRef(t *testing.T) {
+	opts, home, _ := prepareOptions(t, &scriptedRunner{pr: metadataJSON("OPEN")})
+	var stdout, stderr bytes.Buffer
+	if err := Run(context.Background(), "test", []string{"owner/repo#7", "--path-only"}, &stdout, &stderr, opts); err != nil {
+		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
+	}
+	if stderr.Len() != 0 {
+		t.Errorf("stderr = %q, want empty", stderr.String())
+	}
+	want := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", prepareHead[:12])
+	if got := stdout.String(); got != want+"\n" {
+		t.Errorf("stdout = %q, want only %q", got, want+"\n")
+	}
+}
+
+func TestPathOnlyDoesNotExtractSkill(t *testing.T) {
+	opts, home, _ := prepareOptions(t, &scriptedRunner{pr: metadataJSON("OPEN")})
+	var stdout, stderr bytes.Buffer
+	if err := Run(context.Background(), "test", []string{"--path-only", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
+	}
+	if _, err := os.Stat(filepath.Join(home, "data", "skill")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("skill directory exists after --path-only: %v", err)
+	}
+}
+
 func TestPrepareMergedWritesNothing(t *testing.T) {
 	opts, home, _ := prepareOptions(t, &scriptedRunner{pr: metadataJSON("MERGED")})
 	var stdout, stderr bytes.Buffer
-	err := Run(context.Background(), "test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts)
+	err := Run(context.Background(), "test", []string{"--path-only", "owner/repo#7"}, &stdout, &stderr, opts)
 	if got := exit.Code(err); got != exit.Closed {
 		t.Fatalf("exit code = %d, want %d (error %v)", got, exit.Closed, err)
 	}
@@ -449,7 +475,7 @@ func TestPrepareReReviewWithoutPreviousObjects(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if err := Run(context.Background(), "test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+	if err := Run(context.Background(), "test", []string{"--path-only", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
 		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
 	}
 	dir := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", prepareHead[:12])

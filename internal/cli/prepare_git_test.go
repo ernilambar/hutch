@@ -94,7 +94,7 @@ func TestPrepareMetaBaseRefsFromGit(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if err := Run(context.Background(), "test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+	if err := Run(context.Background(), "test", []string{"--path-only", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
 		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
 	}
 	dir := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", head[:12])

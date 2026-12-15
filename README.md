@@ -28,8 +28,8 @@ make install
 
 This installs the binary with `go install ./cmd/hutch` and symlinks
 `~/.claude/skills/hutch-review` at the bundled skill. The skill directory is
-created by `hutch doctor` or the first `hutch prompt` run, so the symlink
-dangles until then.
+created by `hutch doctor` or the first `hutch <ref>` run without
+`--path-only`, so the symlink dangles until then.
 
 To build without installing:
 
@@ -42,17 +42,14 @@ make lint       # gofmt, go vet, golangci-lint, repository lint gates
 ## Quick start
 
 ```bash
-# build the bundle; prints its path
-hutch prepare https://github.com/owner/repo/pull/123
+# build the bundle and print the paste-ready prompt
+hutch https://github.com/owner/repo/pull/123
 
 # the short reference form also works
-hutch prepare owner/repo#123
+hutch owner/repo#123
 
-# build the bundle and print the paste-ready prompt
-hutch prompt https://github.com/owner/repo/pull/123
-
-# the reference alone runs prompt
-hutch https://github.com/owner/repo/pull/123
+# build the bundle and print only its path
+hutch --path-only <ref>
 
 # check the local setup
 hutch doctor
@@ -118,7 +115,7 @@ becomes ready. Any failed check makes the command exit 2.
 
 ## Bundle
 
-`prepare` writes one bundle per head commit under
+Each run writes one bundle per head commit under
 `<data>/reviews/<owner>/<repo>/pr-<N>/<sha12>/` and points
 `pr-<N>/latest` at it:
 
@@ -152,7 +149,7 @@ rather than the pull request.
 
 ## Agent usage
 
-`hutch prompt` prints two blocks:
+`hutch <ref>` prints two blocks:
 
 ```
 # Run in terminal:
@@ -171,7 +168,8 @@ run commands.
 
 - Run the `cd` line, then paste the agent block into Claude Code.
 - To avoid a permission prompt for bundle rebuilds, allow
-  `Bash(hutch prepare:*)` in your Claude settings.
+  `Bash(hutch --path-only:*)` in your Claude settings. The rule matches only the
+  flag-first order (`hutch --path-only <ref>`).
 - If Claude runs in a sandbox, it needs read access to the clone and write
   access to the bundle directory (outside the repository) to save
   `review.md`.
@@ -192,7 +190,7 @@ agent only needs the bundle path, the skill path, and a shell in the clone.
 | 4 | No local clone found for the repository |
 | 5 | Unexpected `gh`, `git`, or filesystem failure |
 
-Human messages go to stderr; `prepare` prints only the bundle path on stdout.
+Human messages go to stderr; `--path-only` prints only the bundle path on stdout.
 
 ## License
 

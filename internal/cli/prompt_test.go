@@ -14,7 +14,7 @@ import (
 func TestPromptPrintsBlocks(t *testing.T) {
 	opts, home, clone := prepareOptions(t, &scriptedRunner{pr: metadataJSON("OPEN")})
 	var stdout, stderr bytes.Buffer
-	if err := Run(context.Background(), "test", []string{"prompt", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+	if err := Run(context.Background(), "test", []string{"owner/repo#7"}, &stdout, &stderr, opts); err != nil {
 		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
 	}
 
@@ -74,16 +74,5 @@ func TestShellQuote(t *testing.T) {
 		if got := shellQuote(tt.path); got != tt.want {
 			t.Errorf("shellQuote(%q) = %q, want %q", tt.path, got, tt.want)
 		}
-	}
-}
-
-func TestRootRunsPrompt(t *testing.T) {
-	opts, _, _ := prepareOptions(t, &scriptedRunner{pr: metadataJSON("OPEN")})
-	var stdout, stderr bytes.Buffer
-	if err := Run(context.Background(), "test", []string{"owner/repo#7"}, &stdout, &stderr, opts); err != nil {
-		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
-	}
-	if !strings.HasPrefix(stdout.String(), "# Run in terminal:\ncd ") {
-		t.Errorf("root output = %q, want the prompt block", stdout.String())
 	}
 }

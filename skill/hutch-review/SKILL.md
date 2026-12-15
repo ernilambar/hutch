@@ -47,7 +47,7 @@ every git command that changes state (`checkout`, `switch`, `stash`, `reset`,
 ## Flow
 
 1. **Locate the bundle.** Use the bundle path you were given. If you were given
-   a pull request reference instead, run `{{APP}} prepare <ref>` and use the
+   a pull request reference instead, run `{{APP}} --path-only <ref>` and use the
    path it prints.
 2. **Read `summary.md` first.** It is the one-screen overview: state, author,
    base and head, mergeability, CI, linked issues, size, existing reviews,

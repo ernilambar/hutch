@@ -7,23 +7,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/spf13/cobra"
-
 	"github.com/ernilambar/hutch/internal/exit"
 	"github.com/ernilambar/hutch/internal/ref"
 	"github.com/ernilambar/hutch/skill"
 )
-
-func newPromptCmd(opts Options) *cobra.Command {
-	return &cobra.Command{
-		Use:   "prompt <pr-ref>",
-		Short: "Build the review bundle and print a paste-ready agent prompt",
-		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return runPrompt(cmd.Context(), opts, args[0], cmd.OutOrStdout(), cmd.ErrOrStderr())
-		},
-	}
-}
 
 // runPrompt prepares the bundle and prints the terminal and agent blocks.
 func runPrompt(ctx context.Context, opts Options, arg string, stdout, stderr io.Writer) error {

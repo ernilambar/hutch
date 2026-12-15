@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"fmt"
+
 	"github.com/spf13/cobra"
 
 	"github.com/ernilambar/hutch/internal/app"
@@ -13,7 +15,9 @@ func newRootCmd(version string, opts Options) *cobra.Command {
 		Short: "Prepare a GitHub pull request for AI-assisted review",
 		Long: `Prepare a GitHub pull request for AI-assisted review.
 
-With a pull request reference, runs "` + app.Name + ` prompt <ref>". With no arguments, prints this help.
+With a pull request reference, builds the bundle and prints the paste-ready agent prompt.
+With --path-only, builds the bundle and prints only its path.
+With no arguments, prints this help.
 
 Pull request reference:
   https://github.com/<owner>/<repo>/pull/<N>
@@ -31,8 +35,23 @@ Exit codes:
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			pathOnly, err := cmd.Flags().GetBool("path-only")
+			if err != nil {
+				return err
+			}
+			if pathOnly && len(args) == 0 {
+				return exit.Errorf(exit.Usage, "--path-only requires a pull request reference")
+			}
 			if len(args) == 0 {
 				return cmd.Help()
+			}
+			if pathOnly {
+				result, err := prepare(cmd.Context(), opts, args[0], cmd.ErrOrStderr())
+				if err != nil {
+					return err
+				}
+				_, err = fmt.Fprintln(cmd.OutOrStdout(), result.Bundle)
+				return err
 			}
 			return runPrompt(cmd.Context(), opts, args[0], cmd.OutOrStdout(), cmd.ErrOrStderr())
 		},
@@ -41,11 +60,12 @@ Exit codes:
 	root.CompletionOptions.DisableDefaultCmd = true
 	// Defined here so cobra does not add a -v shorthand.
 	root.Flags().Bool("version", false, "print version")
+	root.Flags().Bool("path-only", false, "build the bundle and print only its path")
 	root.SetVersionTemplate(app.Name + " {{.Version}}\n")
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return exit.Wrap(exit.Usage, err)
 	})
 
-	root.AddCommand(newPrepareCmd(opts), newPromptCmd(opts), newDoctorCmd(opts))
+	root.AddCommand(newDoctorCmd(opts))
 	return root
 }

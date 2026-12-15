@@ -7,8 +7,6 @@ import (
 	"io"
 	"strconv"
 
-	"github.com/spf13/cobra"
-
 	"github.com/ernilambar/hutch/internal/app"
 	"github.com/ernilambar/hutch/internal/bundle"
 	"github.com/ernilambar/hutch/internal/config"
@@ -27,22 +25,6 @@ type prepared struct {
 	Clone string
 	// DataRoot is the data directory holding bundles and the extracted skill.
 	DataRoot string
-}
-
-func newPrepareCmd(opts Options) *cobra.Command {
-	return &cobra.Command{
-		Use:   "prepare <pr-ref>",
-		Short: "Build the review bundle and print its path",
-		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			result, err := prepare(cmd.Context(), opts, args[0], cmd.ErrOrStderr())
-			if err != nil {
-				return err
-			}
-			_, err = fmt.Fprintln(cmd.OutOrStdout(), result.Bundle)
-			return err
-		},
-	}
 }
 
 // prepare collects the pull request and writes its review bundle.

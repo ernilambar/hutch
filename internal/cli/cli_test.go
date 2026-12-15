@@ -50,10 +50,6 @@ func TestHelp(t *testing.T) {
 		{"-h"},
 		{"owner/repo#1", "--help"},
 		{"owner/repo#1", "-h"},
-		{"prepare", "--help"},
-		{"prepare", "owner/repo#1", "-h"},
-		{"prompt", "-h"},
-		{"prompt", "owner/repo#1", "--help"},
 		{"doctor", "--help"},
 		{"doctor", "-h"},
 	}
@@ -75,7 +71,7 @@ func TestHelp(t *testing.T) {
 
 func TestRootHelpContent(t *testing.T) {
 	out, _, _ := runCLI(t, "--help")
-	for _, want := range []string{"Pull request reference:", "/pull/<N>", "<owner>/<repo>#<N>", "Exit codes:", "prepare", "prompt", "doctor"} {
+	for _, want := range []string{"Pull request reference:", "/pull/<N>", "<owner>/<repo>#<N>", "Exit codes:", "--path-only", "doctor"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("root help missing %q", want)
 		}
@@ -102,7 +98,7 @@ func TestConfigParseErrorHasNoHint(t *testing.T) {
 		Now: func() time.Time { return time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC) },
 	}
 	var stdout, stderr bytes.Buffer
-	err := Run(context.Background(), testVersion, []string{"prepare", "owner/repo#1"}, &stdout, &stderr, opts)
+	err := Run(context.Background(), testVersion, []string{"--path-only", "owner/repo#1"}, &stdout, &stderr, opts)
 	if exit.Code(err) != exit.Usage {
 		t.Fatalf("code = %d, want %d (error %v)", exit.Code(err), exit.Usage, err)
 	}
@@ -132,16 +128,19 @@ func TestErrors(t *testing.T) {
 		want string
 	}{
 		{"unknown flag", []string{"--nope"}, exit.Usage, "unknown flag"},
-		{"unknown subcommand flag", []string{"prepare", "--nope", "owner/repo#1"}, exit.Usage, "unknown flag"},
+		{"unknown subcommand flag", []string{"doctor", "--nope"}, exit.Usage, "unknown flag"},
+		{"path flag on doctor", []string{"doctor", "--path-only"}, exit.Usage, "unknown flag"},
 		{"no -v shorthand", []string{"-v"}, exit.Usage, "unknown shorthand"},
 		{"typo subcommand", []string{"prepar"}, exit.Usage, "invalid ref"},
 		{"completion disabled", []string{"completion"}, exit.Usage, "invalid ref"},
 		{"too many args", []string{"a#1", "b#2"}, exit.Usage, "accepts at most 1 arg"},
-		{"prepare missing ref", []string{"prepare"}, exit.Usage, "accepts 1 arg"},
-		{"prompt invalid ref", []string{"prompt", "nope"}, exit.Usage, "invalid ref"},
-		{"prepare invalid ref", []string{"prepare", "nope"}, exit.Usage, "invalid ref"},
+		{"removed verb with ref", []string{"prepare", "owner/repo#1"}, exit.Usage, "accepts at most 1 arg"},
+		{"removed verb alone", []string{"prompt"}, exit.Usage, "invalid ref"},
+		{"path without ref", []string{"--path-only"}, exit.Usage, "requires a pull request reference"},
+		{"invalid ref", []string{"nope"}, exit.Usage, "invalid ref"},
+		{"path invalid ref", []string{"--path-only", "nope"}, exit.Usage, "invalid ref"},
 		{"root without clone", []string{"owner/repo#1"}, exit.NoClone, "no local clone found"},
-		{"prepare without clone", []string{"prepare", "https://github.com/o/r/pull/1"}, exit.NoClone, "no local clone found"},
+		{"path without clone", []string{"--path-only", "https://github.com/o/r/pull/1"}, exit.NoClone, "no local clone found"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
