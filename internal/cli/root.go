@@ -21,7 +21,7 @@ Pull request reference:
 
 Exit codes:
   0  success
-  1  invalid arguments, pull request URL, or local state
+  1  invalid arguments, pull request reference, or local state
   2  gh or git missing, outdated or not authenticated, or a doctor check failed
   3  pull request is merged or closed
   4  no local clone found for the repository

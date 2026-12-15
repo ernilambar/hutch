@@ -57,7 +57,7 @@ every git command that changes state (`checkout`, `switch`, `stash`, `reset`,
      merged; nothing was reviewed.
    - `draft` is true: continue, but the verdict is always **COMMENT**.
 4. **Work in the clone** named by `meta.json` (`clone_path`). Use the head
-   commit (`head`) as `<HEAD>` for every code lookup, never `HEAD` or a branch
+   commit (`head`) as `<head>` for every code lookup, never `HEAD` or a branch
    name. Use the fetched base ref (`base_ref`) as `<base_ref>`; never resolve
    the bare branch name in `base`.
 5. **Read the bundle files you need**: `pr.md`, `ci.md`,
@@ -70,7 +70,7 @@ every git command that changes state (`checkout`, `switch`, `stash`, `reset`,
    built), and do not re-raise settled points on unchanged code.
 6. **Blast radius.** For every symbol the pull request renames, removes, or
    changes the signature, return type, or default behavior of, search the tree
-   at `<HEAD>`: `git grep -n "<symbol>" <HEAD>`. A caller the change did not
+   at `<head>`: `git grep -n "<symbol>" <head>`. A caller the change did not
    update is a finding; cite the caller's line.
 7. **Analyze** with `references/analysis-checklist.md`.
 8. **Write the review** using `references/report-templates.md`, then save it as
@@ -78,8 +78,8 @@ every git command that changes state (`checkout`, `switch`, `stash`, `reset`,
 
 ## Evidence rules
 
-- Cite `path/to/file.ext:line`, with the line verified at `<HEAD>` via
-  `git grep -n "<text>" <HEAD> -- <path>` or `git show <HEAD>:<path>`. Never
+- Cite `path/to/file.ext:line`, with the line verified at `<head>` via
+  `git grep -n "<text>" <head> -- <path>` or `git show <head>:<path>`. Never
   derive line numbers from diff hunk headers.
 - A line that exists only at the base branch is cited as
   `path/to/file.ext:line (base)`; verify it with `git show <base_ref>:<path>`.

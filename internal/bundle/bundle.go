@@ -127,6 +127,10 @@ const (
 	keepBundles = 5
 	// staleTempAge is how long an orphaned bundle temp directory is kept.
 	staleTempAge = 24 * time.Hour
+	// staleBackupAge is how long a swap backup of an installed bundle is kept.
+	// A swap takes milliseconds, so a younger backup may belong to a
+	// concurrent run that has not yet carried its review.md over.
+	staleBackupAge = time.Hour
 )
 
 type headDir struct {
@@ -258,18 +262,21 @@ func Prune(dataRoot, owner, repo string, number int, currentHeadOID string, now 
 		removed = append(removed, head.name)
 		removedKeys[head.name] = true
 	}
-	// A swap backup is only stale once its bundle is installed again or was
-	// pruned. A backup without an installed bundle is left for recoverBundle.
+	// A swap backup is stale once its bundle was pruned, or once its bundle is
+	// installed again and the backup is old enough that no concurrent swap can
+	// still need it. A backup without an installed bundle is left for
+	// recoverBundle.
 	for _, entry := range entries {
-		key, _, ok := strings.Cut(entry.Name(), ".old-")
+		key, suffix, ok := strings.Cut(entry.Name(), ".old-")
 		if !ok || !isOIDKey(key) {
 			continue
 		}
-		installed := false
+		stale := removedKeys[key]
 		if info, err := os.Stat(filepath.Join(prDir, key)); err == nil && info.IsDir() {
-			installed = true
+			created, known := backupCreated(suffix)
+			stale = stale || !known || now.Sub(created) > staleBackupAge
 		}
-		if installed || removedKeys[key] {
+		if stale {
 			_ = os.RemoveAll(filepath.Join(prDir, entry.Name()))
 		}
 	}
@@ -373,14 +380,30 @@ func recoverBundle(target string) error {
 	return os.Rename(newest, target)
 }
 
-// uniqueSibling returns a currently unused path next to path, carrying kind so
-// a leftover from an interrupted run is identifiable.
+// uniqueSibling returns a currently unused path next to path, carrying kind
+// and the creation time so a leftover from an interrupted run is identifiable
+// and its age is known without trusting file timestamps.
 func uniqueSibling(path, kind string) (string, error) {
 	var random [8]byte
 	if _, err := rand.Read(random[:]); err != nil {
 		return "", err
 	}
-	return path + "." + kind + "-" + hex.EncodeToString(random[:]), nil
+	return path + "." + kind + "-" + strconv.FormatInt(time.Now().Unix(), 10) +
+		"-" + hex.EncodeToString(random[:]), nil
+}
+
+// backupCreated returns the creation time encoded in a backup name suffix,
+// the part after ".old-". Names from before the time was encoded report false.
+func backupCreated(suffix string) (time.Time, bool) {
+	stamp, _, ok := strings.Cut(suffix, "-")
+	if !ok {
+		return time.Time{}, false
+	}
+	seconds, err := strconv.ParseInt(stamp, 10, 64)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return time.Unix(seconds, 0), true
 }
 
 // place moves the finished bundle into prDir under name, replacing any

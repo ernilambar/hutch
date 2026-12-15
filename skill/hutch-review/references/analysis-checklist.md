@@ -1,7 +1,7 @@
 # Analysis checklist
 
 Two passes: requirement alignment first, then the technical audit. Cite
-evidence for every finding; when in doubt, check the repository at `<HEAD>`
+evidence for every finding; when in doubt, check the repository at `<head>`
 instead of guessing.
 
 ## A. Requirement alignment
@@ -25,7 +25,7 @@ instead of guessing.
 - **Logic and correctness**: control-flow bugs, off-by-one errors, inverted
   conditions, unhandled error paths, type mismatches, dead code.
 - **Compatibility**: breaking changes to public APIs, signatures, stored
-  formats, config keys, or defaults. Use the blast-radius search at `<HEAD>`.
+  formats, config keys, or defaults. Use the blast-radius search at `<head>`.
 - **Data and migrations**: schema changes, migrations, reversibility, and
   safety on existing data.
 - **Concurrency**: races, missing locks, non-atomic read-modify-write, shared
@@ -57,7 +57,7 @@ Severity is about impact, not effort.
 
 ## Rules for findings
 
-- Every finding cites `path/to/file.ext:line`, verified at `<HEAD>`. A
+- Every finding cites `path/to/file.ext:line`, verified at `<head>`. A
   whole-file finding cites the path with no line.
 - Deleted or moved lines are cited at the base branch as
   `path/to/file.ext:line (base)`.

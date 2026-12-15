@@ -8,6 +8,7 @@
 - Changed: Key bundle directories and pull request refs with 12-character commits
 - Changed: Cancel commands on interrupts and render skill author placeholders
 - Changed: Document `owner/repo#N` references and accurate fetch, size, and untrusted-content details
+- Changed: Use one `<head>` placeholder in the review skill and say pull request reference in help
 - Fixed: Parse renamed and non-ASCII paths with `git diff --numstat -z` and ignore user diff color and prefix config
 - Fixed: Recognize partial-clone lines from `git remote -v`
 - Fixed: Classify `.github/workflows` files before git attributes and read attributes from the base branch
@@ -32,6 +33,10 @@
 - Fixed: Keep interrupted bundle swap backups and unrelated files when pruning
 - Fixed: Keep re-review bundles when the previous head cannot be diffed, noting the missing `inter-diff.patch`
 - Fixed: Name linked issue files `issue-<owner>+<repo>-<n>.md` so different repositories never collide
+- Fixed: Pin rename detection with `-M` so `diff.renames=false` cannot hide renames
+- Fixed: Keep recent swap backups during pruning so concurrent runs do not lose `review.md`
+- Fixed: Label outdated thread locations taken from the original line
+- Fixed: Let a second interrupt stop the process immediately
 
 ## 0.1.0 - 2026-12-10
 - Added: Project skeleton with help, version, exit codes, and the lint and test harness.

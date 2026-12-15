@@ -218,8 +218,9 @@ func threadsBody(discussion github.Discussion) string {
 			state += ", outdated"
 		}
 		line := thread.Line
-		if line == nil {
+		if line == nil && thread.OriginalLine != nil {
 			line = thread.OriginalLine
+			state += ", original line"
 		}
 		location := thread.Path
 		if line != nil {

@@ -237,6 +237,8 @@ func TestNumstatRenamesAndNonASCII(t *testing.T) {
 	git(t, dir, "mv", "package.json", "sub/package.json")
 	writeFile(t, dir, "café.go", []byte("package x\n\nvar Y = 1\n"))
 	head := commitAll(t, dir, "head")
+	// Rename detection is pinned with -M, so user config cannot disable it.
+	git(t, dir, "config", "diff.renames", "false")
 
 	files, err := Numstat(context.Background(), run.Exec{}, dir, base, head)
 	if err != nil {

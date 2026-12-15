@@ -17,6 +17,12 @@ var version = "0.1.0"
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	// The first signal cancels the run so cleanup can finish; restoring the
+	// default handler lets a second signal stop the process at once.
+	go func() {
+		<-ctx.Done()
+		stop()
+	}()
 	if err := cli.Run(ctx, version, os.Args[1:], os.Stdout, os.Stderr, cli.DefaultOptions()); err != nil {
 		os.Exit(exit.Code(err))
 	}

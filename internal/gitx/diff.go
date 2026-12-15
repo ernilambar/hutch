@@ -25,7 +25,7 @@ type File struct {
 func Numstat(ctx context.Context, runner run.Runner, dir, base, head string) ([]File, error) {
 	args := []string{
 		"diff", "--numstat", "-z", "--no-ext-diff", "--no-textconv",
-		"--no-color", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/",
+		"-M", "--no-color", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/",
 		base + "..." + head,
 	}
 	result, err := runner.Run(ctx, dir, "git", args...)
@@ -125,7 +125,7 @@ func attributeSet(value string) bool {
 func InterDiff(ctx context.Context, runner run.Runner, dir, old, next string) ([]byte, error) {
 	args := []string{
 		"diff", "--no-ext-diff", "--no-textconv",
-		"--no-color", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/",
+		"-M", "--no-color", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/",
 		old + ".." + next,
 	}
 	result, err := runner.Run(ctx, dir, "git", args...)
@@ -143,7 +143,7 @@ func InterDiff(ctx context.Context, runner run.Runner, dir, old, next string) ([
 func Patch(ctx context.Context, runner run.Runner, dir, base, head string, paths ...string) ([]byte, error) {
 	args := []string{
 		"diff", "--no-ext-diff", "--no-textconv",
-		"--no-color", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/",
+		"-M", "--no-color", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/",
 		base + "..." + head,
 	}
 	if len(paths) > 0 {

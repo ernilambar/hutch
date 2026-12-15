@@ -183,6 +183,11 @@ func TestMeasure(t *testing.T) {
 			want: Size{Files: 1, Additions: 1, FullDiff: true},
 		},
 		{
+			name: "generated workflow is counted",
+			file: append(files(1, 1), gitx.File{Path: ".github/workflows/ci.yml", Additions: 3, Generated: true}),
+			want: Size{Files: 2, Additions: 4, FullDiff: true},
+		},
+		{
 			name: "generated and vendored are excluded",
 			file: append(files(1, 1), gitx.File{Path: "out.js", Additions: 2000, Generated: true}, gitx.File{Path: "vendor/x.go", Additions: 2000, Vendored: true}),
 			want: Size{Files: 1, Additions: 1, FullDiff: true},
@@ -434,7 +439,7 @@ func TestThreadsBodyOutdatedLines(t *testing.T) {
 		{Path: "internal/x.go", IsOutdated: true, OriginalLine: intPtr(12)},
 		{Path: "internal/y.go", IsOutdated: true},
 	}})
-	for _, want := range []string{"internal/x.go:12 (unresolved, outdated)", "internal/y.go (unresolved, outdated, no line)"} {
+	for _, want := range []string{"internal/x.go:12 (unresolved, outdated, original line)", "internal/y.go (unresolved, outdated, no line)"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("threadsBody() missing %q:\n%s", want, body)
 		}
@@ -611,6 +616,16 @@ func TestPrune(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(interrupted, "review.md"), []byte("only copy\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// A young backup of an installed bundle may belong to a concurrent swap
+	// that has not yet carried its review.md over; an old one is a leftover.
+	recentBackup := filepath.Join(prDir, keys[6]+".old-"+strconv.FormatInt(now.Add(-time.Minute).Unix(), 10)+"-abcd")
+	if err := os.MkdirAll(recentBackup, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	staleBackup := filepath.Join(prDir, keys[4]+".old-"+strconv.FormatInt(now.Add(-2*time.Hour).Unix(), 10)+"-abcd")
+	if err := os.MkdirAll(staleBackup, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	strayFile := filepath.Join(prDir, "stray.old-1")
 	if err := os.WriteFile(strayFile, []byte("old\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -659,7 +674,7 @@ func TestPrune(t *testing.T) {
 			t.Errorf("kept bundle %s missing: %v", kept, err)
 		}
 	}
-	for _, gone := range []string{backupDir, installedBackup, filepath.Join(tmpRoot, "bundle-old")} {
+	for _, gone := range []string{backupDir, installedBackup, staleBackup, filepath.Join(tmpRoot, "bundle-old")} {
 		if _, err := os.Stat(gone); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("%s still exists: %v", gone, err)
 		}
@@ -668,6 +683,7 @@ func TestPrune(t *testing.T) {
 		filepath.Join(prDir, "notes"),
 		filepath.Join(prDir, "stray.txt"),
 		strayFile,
+		recentBackup,
 		filepath.Join(interrupted, "review.md"),
 		filepath.Join(tmpRoot, "bundle-new"),
 		filepath.Join(tmpRoot, "other-old"),
@@ -966,5 +982,24 @@ func TestWriteFailureKeepsPrevious(t *testing.T) {
 	}
 	if string(content) != "previous\n" {
 		t.Errorf("review.md = %q, want the previous content", content)
+	}
+}
+
+func TestUniqueSiblingEncodesCreation(t *testing.T) {
+	before := time.Now().Add(-time.Second)
+	path, err := uniqueSibling("/x/0123456789ab", "old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, suffix, ok := strings.Cut(filepath.Base(path), ".old-")
+	if !ok {
+		t.Fatalf("uniqueSibling() = %q, want an .old- suffix", path)
+	}
+	created, known := backupCreated(suffix)
+	if !known || created.Before(before) || created.After(time.Now().Add(time.Second)) {
+		t.Errorf("backupCreated(%q) = %v, %v, want about now", suffix, created, known)
+	}
+	if _, known := backupCreated("deadbeef"); known {
+		t.Error("backupCreated() on a legacy name reported a time")
 	}
 }

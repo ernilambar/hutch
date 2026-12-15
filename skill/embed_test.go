@@ -39,7 +39,7 @@ func TestExtract(t *testing.T) {
 			t.Errorf("SKILL.md missing %q", want)
 		}
 	}
-	for _, unwanted := range []string{"git diff <base>...<head>", "git show <base>:"} {
+	for _, unwanted := range []string{"git diff <base>...<head>", "git show <base>:", "<HEAD>"} {
 		if strings.Contains(string(content), unwanted) {
 			t.Errorf("SKILL.md still contains %q", unwanted)
 		}
