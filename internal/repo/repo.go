@@ -50,17 +50,17 @@ func (r *Resolver) Resolve(ctx context.Context, repository ref.Repository) (Clon
 		return clone, nil, nil
 	}
 
-	matches, err := r.scan(ctx, repository)
+	matches, scanWarnings, err := r.scan(ctx, repository)
 	if err != nil {
-		return Clone{}, nil, err
+		return Clone{}, scanWarnings, err
 	}
 	if len(matches) == 0 {
-		return Clone{}, nil, exit.Errorf(exit.NoClone,
+		return Clone{}, scanWarnings, exit.Errorf(exit.NoClone,
 			"no local clone found for %s; add a \"%s\" entry under [repos] in %s", repository, repository, r.Paths.Config)
 	}
 
 	clone := matches[0]
-	var warnings []string
+	warnings := scanWarnings
 	for _, other := range matches[1:] {
 		warnings = append(warnings, fmt.Sprintf("ignoring other clone of %s: %s", repository, other.Path))
 	}
@@ -95,15 +95,17 @@ func (r *Resolver) cloneAt(ctx context.Context, path string, repository ref.Repo
 	return Clone{Path: path, Remote: remote}, nil
 }
 
-// scan finds clones under the configured roots, shallowest depth first.
-func (r *Resolver) scan(ctx context.Context, repository ref.Repository) ([]Clone, error) {
+// scan finds clones under the configured roots, shallowest depth first, and
+// returns warnings for roots that cannot be read.
+func (r *Resolver) scan(ctx context.Context, repository ref.Repository) ([]Clone, []string, error) {
+	roots, warnings := readableRoots(r.Config.Roots)
 	for depth := 1; depth <= 2; depth++ {
 		var matches []Clone
-		for _, root := range r.Config.Roots {
+		for _, root := range roots {
 			for _, dir := range candidateDirs(root, depth) {
 				remote, ok, err := r.matchRemote(ctx, dir, repository, false)
 				if err != nil {
-					return nil, err
+					return nil, warnings, err
 				}
 				if ok {
 					matches = append(matches, Clone{Path: dir, Remote: remote})
@@ -111,10 +113,23 @@ func (r *Resolver) scan(ctx context.Context, repository ref.Repository) ([]Clone
 			}
 		}
 		if len(matches) > 0 {
-			return matches, nil
+			return matches, warnings, nil
 		}
 	}
-	return nil, nil
+	return nil, warnings, nil
+}
+
+// readableRoots keeps roots that can be listed and warns about the others.
+func readableRoots(roots []string) ([]string, []string) {
+	var readable, warnings []string
+	for _, root := range roots {
+		if _, err := os.ReadDir(root); err != nil {
+			warnings = append(warnings, fmt.Sprintf("cannot scan root %s: %v", root, err))
+			continue
+		}
+		readable = append(readable, root)
+	}
+	return readable, warnings
 }
 
 // candidateDirs lists directories exactly depth levels below root.
@@ -145,8 +160,18 @@ func subdirs(dir string) ([]string, error) {
 	}
 	dirs := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		if entry.IsDir() && !strings.HasPrefix(entry.Name(), ".") {
-			dirs = append(dirs, filepath.Join(dir, entry.Name()))
+		if strings.HasPrefix(entry.Name(), ".") {
+			continue
+		}
+		path := filepath.Join(dir, entry.Name())
+		if entry.IsDir() {
+			dirs = append(dirs, path)
+			continue
+		}
+		if entry.Type()&os.ModeSymlink != 0 {
+			if info, err := os.Stat(path); err == nil && info.IsDir() {
+				dirs = append(dirs, path)
+			}
 		}
 	}
 	return dirs, nil

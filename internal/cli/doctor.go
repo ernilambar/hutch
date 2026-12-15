@@ -94,6 +94,16 @@ func runDoctor(ctx context.Context, opts Options, stdout io.Writer) error {
 	}
 
 	if err == nil {
+		if len(cfg.Roots) == 0 {
+			d.ok("roots none configured")
+		}
+		for _, root := range cfg.Roots {
+			if _, readErr := os.ReadDir(root); readErr != nil {
+				d.warn("root %s: %v", root, readErr)
+			} else {
+				d.ok("root %s", root)
+			}
+		}
 		if len(cfg.Repos) == 0 {
 			d.ok("repos none mapped")
 		}

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -38,7 +39,7 @@ func testOptions(t *testing.T) Options {
 func runCLI(t *testing.T, args ...string) (stdout, stderr string, code int) {
 	t.Helper()
 	var out, errb bytes.Buffer
-	err := Run(testVersion, args, &out, &errb, testOptions(t))
+	err := Run(context.Background(), testVersion, args, &out, &errb, testOptions(t))
 	return out.String(), errb.String(), exit.Code(err)
 }
 
@@ -104,7 +105,7 @@ func TestConfigParseErrorHasNoHint(t *testing.T) {
 		Now: func() time.Time { return time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC) },
 	}
 	var stdout, stderr bytes.Buffer
-	err := Run(testVersion, []string{"prepare", "owner/repo#1"}, &stdout, &stderr, opts)
+	err := Run(context.Background(), testVersion, []string{"prepare", "owner/repo#1"}, &stdout, &stderr, opts)
 	if exit.Code(err) != exit.Usage {
 		t.Fatalf("code = %d, want %d (error %v)", exit.Code(err), exit.Usage, err)
 	}

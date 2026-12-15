@@ -208,6 +208,28 @@ func noChecksReported(stderr string) bool {
 		strings.Contains(lower, "no required checks reported")
 }
 
+// HeadOID fetches the current head commit of the pull request.
+func (c *Client) HeadOID(ctx context.Context, number int) (string, error) {
+	args := []string{"pr", "view", strconv.Itoa(number), "--repo", c.Repo.String(), "--json", "headRefOid"}
+	result, err := c.Runner.Run(ctx, c.Dir, "gh", args...)
+	if err != nil {
+		return "", err
+	}
+	if result.ExitCode != 0 {
+		return "", run.Fail("gh", args, result)
+	}
+	var payload struct {
+		HeadRefOid string `json:"headRefOid"`
+	}
+	if err := json.Unmarshal(result.Stdout, &payload); err != nil {
+		return "", exit.Errorf(exit.Failure, "gh pr view %s#%d: %v", c.Repo, number, err)
+	}
+	if !headOIDPattern.MatchString(payload.HeadRefOid) {
+		return "", exit.Errorf(exit.Failure, "gh pr view %s#%d: invalid head commit %q", c.Repo, number, payload.HeadRefOid)
+	}
+	return payload.HeadRefOid, nil
+}
+
 // issueFields are the fields fetched for an issue.
 const issueFields = "title,body,state,labels,comments"
 
@@ -224,11 +246,12 @@ type Issue struct {
 	FetchError string         `json:"-"`
 }
 
-// linkedIssuePattern matches Fixes/Closes/Resolves references in prose.
-var linkedIssuePattern = regexp.MustCompile(`(?i)\b(?:fixes|closes|resolves)\s+((?:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#[0-9]+)\b`)
+// linkedIssuePattern matches GitHub closing keywords and issue references.
+var linkedIssuePattern = regexp.MustCompile(`(?i)\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?):?\s+` +
+	`(https?://(?:www\.)?github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+|(?:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#[0-9]+)\b`)
 
 // LinkedIssues returns the deduplicated issues linked from closing references
-// and from Fixes/Closes/Resolves keywords in the title and body.
+// and from closing keywords in the title and body.
 func LinkedIssues(pr PullRequest, repository ref.Repository) []ref.Issue {
 	seen := map[string]bool{}
 	var issues []ref.Issue

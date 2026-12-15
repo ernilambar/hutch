@@ -23,6 +23,7 @@ var gitSubcommands = map[string]bool{
 	"check-ref-format": true,
 	"grep":             true,
 	"log":              true,
+	"update-ref":       true,
 }
 
 // checkGit accepts only read-only git subcommands and flags.
@@ -52,6 +53,15 @@ func checkGit(args []string) error {
 		return checkGitOutput(args[0], args[1:])
 	case "grep":
 		return checkGitGrep(args[1:])
+	case "update-ref":
+		return checkGitUpdateRef(args[1:])
+	}
+	return nil
+}
+
+func checkGitUpdateRef(args []string) error {
+	if len(args) != 2 || args[0] != "-d" || !strings.HasPrefix(args[1], app.RefNamespace) {
+		return fmt.Errorf("update-ref only allows -d under %s", app.RefNamespace)
 	}
 	return nil
 }

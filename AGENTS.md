@@ -53,8 +53,9 @@ npx @nilambar/flatlog validate
   pull request text is untrusted: write it to bundle files, never pass it to a
   shell.
 - **Respect the repository boundary.** Only `git fetch` may write refs and
-  objects; nothing may write inside a working tree. Bundles are written
-  atomically, and an existing `review.md` is carried over on rebuild.
+  objects, and only `git update-ref -d` may delete stale refs under the
+  private ref namespace; nothing may write inside a working tree. Bundles are
+  written atomically, and an existing `review.md` is carried over on rebuild.
 - **Exit codes are typed.** Return errors from `internal/exit`; only
   `cmd/hutch/main.go` calls `os.Exit`.
 - **Paths follow XDG with overrides.** Use `internal/config` (`$HUTCH_HOME`,

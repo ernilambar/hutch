@@ -31,6 +31,12 @@ func writeAll(dir string, in Input) error {
 		func() error { return writeFilesList(dir, in.Model.Files) },
 		func() error { return writePatch(dir, "manifests.patch", in.Manifests) },
 		func() error {
+			if in.PreviousHead == "" {
+				return nil
+			}
+			return writePatch(dir, "inter-diff.patch", in.InterDiff)
+		},
+		func() error {
 			if !in.FullDiff {
 				return nil
 			}
@@ -294,9 +300,13 @@ func summaryBody(in Input) string {
 		size.Files, size.Additions, size.Deletions, yesNo(size.FullDiff))
 	fmt.Fprintf(&b, "- Existing reviews: %s\n", reviewsSummary(m.PR.LatestReviews))
 	fmt.Fprintf(&b, "- Unresolved threads: %d\n", unresolvedThreads(m.Discussion.Threads))
-	b.WriteString("- Re-review: no\n")
+	if in.PreviousHead != "" {
+		fmt.Fprintf(&b, "- Re-review: yes (previous head %s, review %s)\n",
+			shortOID(in.PreviousHead), in.PreviousReview)
+	} else {
+		b.WriteString("- Re-review: no\n")
+	}
 	fmt.Fprintf(&b, "- Local clone: %s   Remote: %s\n", m.Clone.Path, m.Clone.Remote)
-	b.WriteString("- Test commands: not detected\n")
 	if hasGitAttributes(m.Files) {
 		b.WriteString("- Note: .gitattributes changed; git attribute rules can affect file classification.\n")
 	}
@@ -311,20 +321,22 @@ func summaryBody(in Input) string {
 func writeMeta(dir string, in Input) error {
 	m := in.Model
 	meta := Meta{
-		Repository: m.Repository.String(),
-		Number:     m.Number,
-		Title:      m.PR.Title,
-		State:      m.PR.State,
-		Draft:      m.PR.IsDraft,
-		Head:       m.PR.HeadRefOid,
-		Base:       m.PR.BaseRefName,
-		BaseRef:    in.BaseRef,
-		BaseOID:    in.BaseOID,
-		MergeBase:  in.MergeBase,
-		Remote:     m.Clone.Remote,
-		ClonePath:  m.Clone.Path,
-		ReReview:   false,
-		CreatedAt:  in.Now.UTC().Format(time.RFC3339),
+		Repository:     m.Repository.String(),
+		Number:         m.Number,
+		Title:          m.PR.Title,
+		State:          m.PR.State,
+		Draft:          m.PR.IsDraft,
+		Head:           m.PR.HeadRefOid,
+		Base:           m.PR.BaseRefName,
+		BaseRef:        in.BaseRef,
+		BaseOID:        in.BaseOID,
+		MergeBase:      in.MergeBase,
+		Remote:         m.Clone.Remote,
+		ClonePath:      m.Clone.Path,
+		ReReview:       in.PreviousHead != "",
+		PreviousHead:   in.PreviousHead,
+		PreviousReview: in.PreviousReview,
+		CreatedAt:      in.Now.UTC().Format(time.RFC3339),
 	}
 	content, err := json.MarshalIndent(meta, "", "  ")
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -108,11 +109,24 @@ func TestClassify(t *testing.T) {
 		{"js spec", gitx.File{Path: "src/x.spec.ts"}, Test},
 		{"docs folder", gitx.File{Path: "docs/guide.md"}, Docs},
 		{"readme", gitx.File{Path: "README.md"}, Docs},
+		{"license", gitx.File{Path: "LICENSE"}, Docs},
+		{"license suffix", gitx.File{Path: "LICENSE.md"}, Docs},
+		{"copying", gitx.File{Path: "COPYING"}, Docs},
+		{"license code", gitx.File{Path: "license_check.go"}, Source},
+		{"cmake lists", gitx.File{Path: "CMakeLists.txt"}, Source},
+		{"plain text", gitx.File{Path: "notes.txt"}, Source},
 		{"go sum", gitx.File{Path: "go.sum"}, Lockfile},
 		{"npm lock", gitx.File{Path: "package-lock.json"}, Lockfile},
+		{"swift resolved", gitx.File{Path: "Package.resolved"}, Lockfile},
+		{"nix flake lock", gitx.File{Path: "flake.lock"}, Lockfile},
 		{"go mod", gitx.File{Path: "go.mod"}, Manifest},
+		{"go work", gitx.File{Path: "go.work"}, Manifest},
+		{"csproj", gitx.File{Path: "App.csproj"}, Manifest},
 		{"npm manifest", gitx.File{Path: "package.json"}, Manifest},
 		{"workflow", gitx.File{Path: ".github/workflows/ci.yml"}, Workflow},
+		{"composite action", gitx.File{Path: ".github/actions/setup/action.yml"}, Workflow},
+		{"composite action yaml", gitx.File{Path: ".github/actions/setup/action.yaml"}, Workflow},
+		{"non composite action", gitx.File{Path: ".github/actions/setup/readme.md"}, Docs},
 		{"generated workflow", gitx.File{Path: ".github/workflows/ci.yml", Generated: true}, Workflow},
 		{"binary", gitx.File{Path: "logo.png", Binary: true}, Binary},
 		{"generated", gitx.File{Path: "out.js", Generated: true}, Generated},
@@ -220,8 +234,8 @@ func TestWriteLayoutAndContent(t *testing.T) {
 			t.Errorf("missing %s: %v", name, err)
 		}
 	}
-	if target, err := os.Readlink(filepath.Join(filepath.Dir(dir), "latest")); err != nil || target != testHead[:7] {
-		t.Errorf("latest = %q, %v; want %q", target, err, testHead[:7])
+	if target, err := os.Readlink(filepath.Join(filepath.Dir(dir), "latest")); err != nil || target != testHead[:12] {
+		t.Errorf("latest = %q, %v; want %q", target, err, testHead[:12])
 	}
 
 	pr, err := os.ReadFile(filepath.Join(dir, "pr.md"))
@@ -414,6 +428,257 @@ func TestThreadsBodyOutdatedLines(t *testing.T) {
 
 func intPtr(value int) *int { return &value }
 
+func TestWriteReReview(t *testing.T) {
+	dataRoot := t.TempDir()
+	prevHead := strings.Repeat("a", 40)
+	in := testInput(dataRoot)
+	in.Model.PR.HeadRefOid = prevHead
+	prevDir, err := Write(in)
+	if err != nil {
+		t.Fatalf("Write() previous error: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(prevDir, "review.md"), []byte("old review\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	previousReview := filepath.Join("..", filepath.Base(prevDir), "review.md")
+
+	in = testInput(dataRoot)
+	in.PreviousHead = prevHead
+	in.PreviousReview = previousReview
+	in.InterDiff = []byte("diff --git a/x b/x\n")
+	dir, err := Write(in)
+	if err != nil {
+		t.Fatalf("Write() current error: %v", err)
+	}
+	content, err := os.ReadFile(filepath.Join(dir, "meta.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var meta Meta
+	if err := json.Unmarshal(content, &meta); err != nil {
+		t.Fatal(err)
+	}
+	if !meta.ReReview || meta.PreviousHead != prevHead || meta.PreviousReview != previousReview {
+		t.Errorf("meta = %+v, want re-review from %s at %s", meta, prevHead, previousReview)
+	}
+	summary, err := os.ReadFile(filepath.Join(dir, "summary.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "- Re-review: yes (previous head " + prevHead[:7] + ", review " + previousReview + ")"; !strings.Contains(string(summary), want) {
+		t.Errorf("summary.md missing %q:\n%s", want, summary)
+	}
+	if strings.Contains(string(summary), "Test commands: not detected") {
+		t.Errorf("summary.md still has the test commands stub:\n%s", summary)
+	}
+	interDiff, err := os.ReadFile(filepath.Join(dir, "inter-diff.patch"))
+	if err != nil {
+		t.Fatalf("read inter-diff.patch: %v", err)
+	}
+	if string(interDiff) != string(in.InterDiff) {
+		t.Errorf("inter-diff.patch = %q, want %q", interDiff, in.InterDiff)
+	}
+}
+
+func TestFindPreviousReview(t *testing.T) {
+	writeBundle := func(t *testing.T, dataRoot, key, head string, mod time.Time) {
+		t.Helper()
+		dir := filepath.Join(dataRoot, "reviews", "owner", "repo", "pr-7", key)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "meta.json"), []byte(`{"head":"`+head+`"}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		review := filepath.Join(dir, "review.md")
+		if err := os.WriteFile(review, []byte("review\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(review, mod, mod); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	currentHead := strings.Repeat("3", 40)
+	now := time.Now()
+	t.Run("newest reviewed head and old key", func(t *testing.T) {
+		dataRoot := t.TempDir()
+		oldHead := strings.Repeat("1", 40)
+		newHead := strings.Repeat("2", 40)
+		writeBundle(t, dataRoot, oldHead[:7], oldHead, now.Add(-2*time.Hour))
+		writeBundle(t, dataRoot, newHead[:12], newHead, now.Add(-time.Hour))
+		writeBundle(t, dataRoot, currentHead[:12], currentHead, now)
+
+		head, path, ok, err := FindPreviousReview(dataRoot, "owner", "repo", 7, currentHead)
+		if err != nil {
+			t.Fatalf("FindPreviousReview() error: %v", err)
+		}
+		if !ok || head != newHead || path != filepath.Join("..", newHead[:12], "review.md") {
+			t.Errorf("FindPreviousReview() = (%q, %q, %v), want %q and %q", head, path, ok, newHead, filepath.Join("..", newHead[:12], "review.md"))
+		}
+	})
+	t.Run("old seven character key", func(t *testing.T) {
+		dataRoot := t.TempDir()
+		oldHead := strings.Repeat("4", 40)
+		writeBundle(t, dataRoot, oldHead[:7], oldHead, now)
+		head, path, ok, err := FindPreviousReview(dataRoot, "owner", "repo", 7, currentHead)
+		if err != nil || !ok || head != oldHead || path != filepath.Join("..", oldHead[:7], "review.md") {
+			t.Errorf("FindPreviousReview() = (%q, %q, %v, %v), want old head %q", head, path, ok, err, oldHead)
+		}
+	})
+	t.Run("current or malformed ignored", func(t *testing.T) {
+		dataRoot := t.TempDir()
+		writeBundle(t, dataRoot, currentHead[:12], currentHead, now)
+		writeBundle(t, dataRoot, "not-a-key", strings.Repeat("5", 40), now)
+		_, _, ok, err := FindPreviousReview(dataRoot, "owner", "repo", 7, currentHead)
+		if err != nil || ok {
+			t.Errorf("FindPreviousReview() = ok %v, err %v; want not found", ok, err)
+		}
+		_, _, ok, err = FindPreviousReview(t.TempDir(), "owner", "repo", 7, currentHead)
+		if err != nil || ok {
+			t.Errorf("FindPreviousReview(missing) = ok %v, err %v; want not found", ok, err)
+		}
+	})
+}
+
+func TestPrune(t *testing.T) {
+	dataRoot := t.TempDir()
+	prDir := filepath.Join(dataRoot, "reviews", "owner", "repo", "pr-7")
+	if err := os.MkdirAll(prDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	var keys []string
+	for i := 1; i <= 8; i++ {
+		key := strings.Repeat(strconv.Itoa(i), 12)
+		keys = append(keys, key)
+		if err := os.MkdirAll(filepath.Join(prDir, key), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeReview := func(key string, mod time.Time) {
+		path := filepath.Join(prDir, key, "review.md")
+		if err := os.WriteFile(path, []byte("review\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, mod, mod); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeReview(keys[0], now.Add(-8*time.Hour))
+	writeReview(keys[2], now.Add(-6*time.Hour))
+	if err := os.Symlink(keys[1], filepath.Join(prDir, "latest")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(prDir, "notes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(prDir, "stray.txt"), []byte("keep\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	backupDir := filepath.Join(prDir, keys[0]+".old-deadbeef")
+	if err := os.MkdirAll(backupDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	backupFile := filepath.Join(prDir, "stray.old-1")
+	if err := os.WriteFile(backupFile, []byte("old\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for i, key := range keys {
+		dir := filepath.Join(prDir, key)
+		mod := now.Add(-time.Duration(8-i) * time.Hour)
+		if err := os.Chtimes(dir, mod, mod); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	tmpRoot := filepath.Join(dataRoot, "tmp")
+	if err := os.MkdirAll(tmpRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range []struct {
+		name string
+		mod  time.Time
+	}{
+		{"bundle-old", now.Add(-48 * time.Hour)},
+		{"bundle-new", now.Add(-2 * time.Hour)},
+		{"other-old", now.Add(-48 * time.Hour)},
+	} {
+		path := filepath.Join(tmpRoot, item.name)
+		if err := os.MkdirAll(path, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, item.mod, item.mod); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	removed, err := Prune(dataRoot, "owner", "repo", 7, strings.Repeat("8", 40), now)
+	if err != nil {
+		t.Fatalf("Prune() error: %v", err)
+	}
+	if len(removed) != 1 || removed[0] != keys[0] {
+		t.Errorf("Prune() removed = %q, want [%q]", removed, keys[0])
+	}
+	if _, err := os.Stat(filepath.Join(prDir, keys[0])); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("oldest bundle still exists: %v", err)
+	}
+	for _, kept := range append([]string{keys[1]}, keys[2:]...) {
+		if _, err := os.Stat(filepath.Join(prDir, kept)); err != nil {
+			t.Errorf("kept bundle %s missing: %v", kept, err)
+		}
+	}
+	for _, gone := range []string{backupDir, backupFile, filepath.Join(tmpRoot, "bundle-old")} {
+		if _, err := os.Stat(gone); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s still exists: %v", gone, err)
+		}
+	}
+	for _, kept := range []string{
+		filepath.Join(prDir, "notes"),
+		filepath.Join(prDir, "stray.txt"),
+		filepath.Join(tmpRoot, "bundle-new"),
+		filepath.Join(tmpRoot, "other-old"),
+	} {
+		if _, err := os.Stat(kept); err != nil {
+			t.Errorf("%s missing: %v", kept, err)
+		}
+	}
+}
+
+func TestPruneKeepsCurrentOlder(t *testing.T) {
+	dataRoot := t.TempDir()
+	prDir := filepath.Join(dataRoot, "reviews", "owner", "repo", "pr-7")
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	var keys []string
+	for i := 1; i <= 6; i++ {
+		key := strings.Repeat(strconv.Itoa(i), 12)
+		keys = append(keys, key)
+		dir := filepath.Join(prDir, key)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		mod := now.Add(-time.Duration(7-i) * time.Hour)
+		if i == 1 {
+			mod = now.Add(-10 * time.Hour)
+		}
+		if err := os.Chtimes(dir, mod, mod); err != nil {
+			t.Fatal(err)
+		}
+	}
+	removed, err := Prune(dataRoot, "owner", "repo", 7, strings.Repeat("1", 40), now)
+	if err != nil {
+		t.Fatalf("Prune() error: %v", err)
+	}
+	if len(removed) != 0 {
+		t.Errorf("Prune() removed = %q, want none", removed)
+	}
+	for _, key := range keys {
+		if _, err := os.Stat(filepath.Join(prDir, key)); err != nil {
+			t.Errorf("bundle %s missing: %v", key, err)
+		}
+	}
+}
+
 func TestManifestsRenamed(t *testing.T) {
 	files := []gitx.File{{Path: "sub/package.json", OldPath: "package.json"}}
 	got := Manifests(files)
@@ -549,7 +814,7 @@ func TestWriteLatestNewest(t *testing.T) {
 		t.Fatal("both writes used the same bundle directory")
 	}
 	latest := filepath.Join(filepath.Dir(second), "latest")
-	if target, err := os.Readlink(latest); err != nil || target != strings.Repeat("a", 7) {
+	if target, err := os.Readlink(latest); err != nil || target != strings.Repeat("a", 12) {
 		t.Errorf("latest = %q, %v; want the newest head", target, err)
 	}
 	if _, err := os.Stat(first); err != nil {

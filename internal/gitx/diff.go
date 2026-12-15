@@ -121,6 +121,23 @@ func attributeSet(value string) bool {
 	return value != "" && value != "unspecified" && value != "unset"
 }
 
+// InterDiff returns the diff between two commits for a re-review.
+func InterDiff(ctx context.Context, runner run.Runner, dir, old, next string) ([]byte, error) {
+	args := []string{
+		"diff", "--no-ext-diff", "--no-textconv",
+		"--no-color", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/",
+		old + ".." + next,
+	}
+	result, err := runner.Run(ctx, dir, "git", args...)
+	if err != nil {
+		return nil, err
+	}
+	if result.ExitCode != 0 {
+		return nil, run.Fail("git", args, result)
+	}
+	return result.Stdout, nil
+}
+
 // Patch returns the diff between base and head for every path, or only for the
 // given paths. External diff drivers and text conversions are disabled.
 func Patch(ctx context.Context, runner run.Runner, dir, base, head string, paths ...string) ([]byte, error) {

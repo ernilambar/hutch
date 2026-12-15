@@ -15,9 +15,6 @@ const (
 	// RefNamespace is the git ref prefix for fetched PR heads and bases.
 	RefNamespace = "refs/" + Name + "/"
 
-	// TempPrefix is the prefix for temporary worktree directories.
-	TempPrefix = Name + "-pr-"
-
 	// SkillName is the name of the bundled review skill.
 	SkillName = Name + "-review"
 

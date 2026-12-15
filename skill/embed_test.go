@@ -24,7 +24,14 @@ func TestExtract(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SKILL.md not extracted: %v", err)
 	}
-	for _, want := range []string{"name: " + app.SkillName, "Review a GitHub pull request from a prepared " + app.Name, "base_ref", "git diff <base_ref>...<head>"} {
+	for _, want := range []string{
+		"name: " + app.SkillName,
+		"Review a GitHub pull request from a prepared " + app.Name,
+		"base_ref",
+		"git diff <base_ref>...<head>",
+		"author: " + app.Author,
+		"author_url: " + app.AuthorURL,
+	} {
 		if !strings.Contains(string(content), want) {
 			t.Errorf("SKILL.md missing %q", want)
 		}

@@ -4,11 +4,13 @@ package bundle
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -33,26 +35,34 @@ type Input struct {
 	BaseOID string
 	// MergeBase is the merge base of the fetched base ref and head.
 	MergeBase string
+	// PreviousHead is the head commit of the prior reviewed bundle.
+	PreviousHead string
+	// PreviousReview is the review.md path relative to this bundle.
+	PreviousReview string
+	// InterDiff is the diff from PreviousHead to the current head.
+	InterDiff []byte
 	DataRoot  string
 	Now       time.Time
 }
 
 // Meta is meta.json.
 type Meta struct {
-	Repository string `json:"repository"`
-	Number     int    `json:"number"`
-	Title      string `json:"title"`
-	State      string `json:"state"`
-	Draft      bool   `json:"draft"`
-	Head       string `json:"head"`
-	Base       string `json:"base"`
-	BaseRef    string `json:"base_ref"`
-	BaseOID    string `json:"base_oid"`
-	MergeBase  string `json:"merge_base"`
-	Remote     string `json:"remote"`
-	ClonePath  string `json:"clone_path"`
-	ReReview   bool   `json:"re_review"`
-	CreatedAt  string `json:"created_at"`
+	Repository     string `json:"repository"`
+	Number         int    `json:"number"`
+	Title          string `json:"title"`
+	State          string `json:"state"`
+	Draft          bool   `json:"draft"`
+	Head           string `json:"head"`
+	Base           string `json:"base"`
+	BaseRef        string `json:"base_ref"`
+	BaseOID        string `json:"base_oid"`
+	MergeBase      string `json:"merge_base"`
+	Remote         string `json:"remote"`
+	ClonePath      string `json:"clone_path"`
+	ReReview       bool   `json:"re_review"`
+	PreviousHead   string `json:"previous_head,omitempty"`
+	PreviousReview string `json:"previous_review,omitempty"`
+	CreatedAt      string `json:"created_at"`
 }
 
 // Write builds the bundle in a temporary directory, swaps it into place and
@@ -89,15 +99,211 @@ func Write(in Input) (string, error) {
 // bundlePath returns the bundle directory for a head commit.
 func bundlePath(dataRoot, owner, repo string, number int, headOID string) string {
 	return filepath.Join(dataRoot, "reviews", owner, repo,
-		"pr-"+strconv.Itoa(number), shortOID(headOID))
+		"pr-"+strconv.Itoa(number), oidKey(headOID))
 }
 
-// shortOID returns the first seven characters of a commit id.
+// shortOID returns the first seven characters of a commit id for display.
 func shortOID(oid string) string {
 	if len(oid) <= 7 {
 		return oid
 	}
 	return oid[:7]
+}
+
+// oidKey returns the first twelve characters of a commit id for bundle
+// directories.
+func oidKey(oid string) string {
+	if len(oid) <= 12 {
+		return oid
+	}
+	return oid[:12]
+}
+
+const (
+	// keepBundles is the number of recent head bundles kept per pull request.
+	keepBundles = 5
+	// staleTempAge is how long an orphaned bundle temp directory is kept.
+	staleTempAge = 24 * time.Hour
+)
+
+type headDir struct {
+	name string
+	path string
+	mod  time.Time
+}
+
+// FindPreviousReview returns the newest sibling bundle with a review.md for a
+// different head. The returned review path is relative to the current bundle.
+func FindPreviousReview(dataRoot, owner, repo string, number int, currentHeadOID string) (head, reviewPath string, ok bool, err error) {
+	prDir := filepath.Join(dataRoot, "reviews", owner, repo, "pr-"+strconv.Itoa(number))
+	entries, err := os.ReadDir(prDir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", "", false, nil
+	}
+	if err != nil {
+		return "", "", false, err
+	}
+	currentKey := oidKey(currentHeadOID)
+	newestName := ""
+	newestHead := ""
+	var newestTime time.Time
+	for _, entry := range entries {
+		if !entry.IsDir() || !isOIDKey(entry.Name()) || entry.Name() == currentKey {
+			continue
+		}
+		dir := filepath.Join(prDir, entry.Name())
+		info, statErr := os.Stat(filepath.Join(dir, "review.md"))
+		if statErr != nil || info.IsDir() {
+			continue
+		}
+		candidateHead := entry.Name()
+		if data, readErr := os.ReadFile(filepath.Join(dir, "meta.json")); readErr == nil {
+			var meta Meta
+			if json.Unmarshal(data, &meta) == nil && validHeadOID(meta.Head) {
+				candidateHead = meta.Head
+			}
+		}
+		if candidateHead == currentHeadOID || strings.HasPrefix(currentHeadOID, entry.Name()) {
+			continue
+		}
+		if newestName == "" || info.ModTime().After(newestTime) ||
+			(info.ModTime().Equal(newestTime) && entry.Name() > newestName) {
+			newestName = entry.Name()
+			newestHead = candidateHead
+			newestTime = info.ModTime()
+		}
+	}
+	if newestName == "" {
+		return "", "", false, nil
+	}
+	return newestHead, filepath.Join("..", newestName, "review.md"), true, nil
+}
+
+// Prune removes old head bundles and stale temp directories for one pull
+// request, returning the keys of removed bundles so their refs can be deleted.
+func Prune(dataRoot, owner, repo string, number int, currentHeadOID string, now time.Time) ([]string, error) {
+	if now.IsZero() {
+		now = time.Now()
+	}
+	prDir := filepath.Join(dataRoot, "reviews", owner, repo, "pr-"+strconv.Itoa(number))
+	entries, err := os.ReadDir(prDir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var heads []headDir
+	for _, entry := range entries {
+		if !entry.IsDir() || !isOIDKey(entry.Name()) {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		heads = append(heads, headDir{
+			name: entry.Name(),
+			path: filepath.Join(prDir, entry.Name()),
+			mod:  info.ModTime(),
+		})
+	}
+	sort.Slice(heads, func(i, j int) bool {
+		if heads[i].mod.Equal(heads[j].mod) {
+			return heads[i].name > heads[j].name
+		}
+		return heads[i].mod.After(heads[j].mod)
+	})
+	currentKey := oidKey(currentHeadOID)
+	kept := map[string]bool{}
+	for i, head := range heads {
+		if i < keepBundles || head.name == currentKey {
+			kept[head.name] = true
+		}
+	}
+	if target, err := os.Readlink(filepath.Join(prDir, "latest")); err == nil && isOIDKey(target) {
+		kept[target] = true
+	}
+	var reviewed headDir
+	var reviewedTime time.Time
+	for _, head := range heads {
+		if kept[head.name] || head.name == currentKey {
+			continue
+		}
+		info, err := os.Stat(filepath.Join(head.path, "review.md"))
+		if err != nil || info.IsDir() {
+			continue
+		}
+		if reviewed.name == "" || info.ModTime().After(reviewedTime) ||
+			(info.ModTime().Equal(reviewedTime) && head.name > reviewed.name) {
+			reviewed = head
+			reviewedTime = info.ModTime()
+		}
+	}
+	if reviewed.name != "" {
+		kept[reviewed.name] = true
+	}
+	var removed []string
+	for _, head := range heads {
+		if kept[head.name] {
+			continue
+		}
+		if err := os.RemoveAll(head.path); err != nil {
+			return removed, err
+		}
+		removed = append(removed, head.name)
+	}
+	for _, entry := range entries {
+		if strings.Contains(entry.Name(), ".old-") {
+			_ = os.RemoveAll(filepath.Join(prDir, entry.Name()))
+		}
+	}
+	tmpRoot := filepath.Join(dataRoot, "tmp")
+	tmpEntries, err := os.ReadDir(tmpRoot)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return removed, err
+	}
+	for _, entry := range tmpEntries {
+		if !strings.HasPrefix(entry.Name(), "bundle-") {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		if now.Sub(info.ModTime()) > staleTempAge {
+			_ = os.RemoveAll(filepath.Join(tmpRoot, entry.Name()))
+		}
+	}
+	return removed, nil
+}
+
+func validHeadOID(oid string) bool {
+	if len(oid) != 40 && len(oid) != 64 {
+		return false
+	}
+	for i := 0; i < len(oid); i++ {
+		if !isLowerHex(oid[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func isOIDKey(name string) bool {
+	if len(name) != 7 && len(name) != 12 {
+		return false
+	}
+	for i := 0; i < len(name); i++ {
+		if !isLowerHex(name[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func isLowerHex(b byte) bool {
+	return (b >= '0' && b <= '9') || (b >= 'a' && b <= 'f')
 }
 
 // copyReview carries an existing review.md into the new bundle.

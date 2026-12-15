@@ -87,9 +87,10 @@ roots = ["~/code", "~/work"]
 ```
 
 Scanning matches the fetch URL of a clone on `github.com` (SSH or HTTPS, any
-remote name) and uses the first match in `roots` order, warning about the
-others. An explicit `[repos]` entry always wins and may point at a remote on
-another host, such as an SSH host alias. A shallow clone is rejected.
+remote name), follows directory symlinks, and uses the first match in `roots`
+order, warning about the others and about unreadable roots. An explicit
+`[repos]` entry always wins and may point at a remote on another host, such as
+an SSH host alias. A shallow clone is rejected.
 
 When no clone matches, add a `[repos]` entry or clone the repository under a
 configured root; the error names the config file to edit.
@@ -102,6 +103,7 @@ configured root; the error names the config file to edit.
 - `gh` is authenticated.
 - The config file parses. A missing file is fine; unknown keys are warnings.
 - The data directory is writable.
+- Every configured root is readable or reported as a warning.
 - Every `[repos]` mapping is a clone with a matching remote.
 - The bundled skill is extracted under the data directory.
 
@@ -111,7 +113,7 @@ becomes ready. Any failed check makes the command exit 2.
 ## Bundle
 
 `prepare` writes one bundle per head commit under
-`<data>/reviews/<owner>/<repo>/pr-<N>/<sha7>/` and points
+`<data>/reviews/<owner>/<repo>/pr-<N>/<sha12>/` and points
 `pr-<N>/latest` at it:
 
 | File | Contents |
@@ -126,11 +128,13 @@ becomes ready. Any failed check makes the command exit 2.
 | `files.txt` | Changed files grouped by class, with line counts |
 | `diff.patch` | Full diff for small pull requests |
 | `manifests.patch` | Dependency manifest diffs, always |
+| `inter-diff.patch` | Diff from the previous reviewed head, on re-review |
 | `review.md` | Written by the agent; preserved across rebuilds |
 
 Every bundle is rebuilt on each run (CI and mergeability change without a new
 commit). An existing `review.md` in the same head directory is carried over,
-and the old bundle stays intact if the build fails.
+and the old bundle stays intact if the build fails. The newest five bundles
+per pull request are kept; older bundles and their refs are pruned.
 
 All fetched text is untrusted. It is only ever written to files, never passed
 to a shell, and every file that contains it says so at the top.

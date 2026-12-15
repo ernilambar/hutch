@@ -31,11 +31,13 @@ var lockfiles = map[string]bool{
 	"bun.lockb":         true,
 	"cargo.lock":        true,
 	"composer.lock":     true,
+	"flake.lock":        true,
 	"gemfile.lock":      true,
 	"go.sum":            true,
 	"gradle.lockfile":   true,
 	"mix.lock":          true,
 	"package-lock.json": true,
+	"package.resolved":  true,
 	"pipfile.lock":      true,
 	"pnpm-lock.yaml":    true,
 	"poetry.lock":       true,
@@ -52,6 +54,7 @@ var manifests = map[string]bool{
 	"composer.json":    true,
 	"gemfile":          true,
 	"go.mod":           true,
+	"go.work":          true,
 	"package.json":     true,
 	"pipfile":          true,
 	"pom.xml":          true,
@@ -71,7 +74,7 @@ const (
 func Classify(file gitx.File) Class {
 	path := strings.ToLower(file.Path)
 	base := strings.ToLower(filepath.Base(file.Path))
-	if strings.HasPrefix(path, ".github/workflows/") {
+	if isWorkflow(path) {
 		return Workflow
 	}
 
@@ -87,7 +90,7 @@ func Classify(file gitx.File) Class {
 	switch {
 	case lockfiles[base]:
 		return Lockfile
-	case manifests[base]:
+	case manifests[base] || strings.HasSuffix(base, ".csproj"):
 		return Manifest
 	case isTest(path):
 		return Test
@@ -112,17 +115,46 @@ func isTest(path string) bool {
 	return false
 }
 
+// isWorkflow reports whether path is a GitHub workflow or composite action.
+func isWorkflow(path string) bool {
+	if strings.HasPrefix(path, ".github/workflows/") {
+		return true
+	}
+	if strings.HasPrefix(path, ".github/actions/") {
+		rest := strings.TrimPrefix(path, ".github/actions/")
+		parts := strings.Split(rest, "/")
+		return len(parts) == 2 && (parts[1] == "action.yml" || parts[1] == "action.yaml")
+	}
+	return false
+}
+
 // isDocs reports whether the path is documentation.
 func isDocs(path, base string) bool {
-	switch {
-	case strings.HasPrefix(path, "docs/"), strings.HasPrefix(path, "doc/"):
+	if strings.HasPrefix(path, "docs/") || strings.HasPrefix(path, "doc/") {
 		return true
-	case strings.HasPrefix(base, "readme"), strings.HasPrefix(base, "changelog"),
-		strings.HasPrefix(base, "license"), strings.HasPrefix(base, "contributing"):
+	}
+	for _, stem := range []string{"readme", "changelog", "contributing"} {
+		if base == stem || strings.HasPrefix(base, stem+".") {
+			return true
+		}
+	}
+	if isLicenseName(base) {
 		return true
 	}
 	switch filepath.Ext(base) {
-	case ".md", ".markdown", ".rst", ".txt", ".adoc":
+	case ".md", ".markdown", ".rst", ".adoc":
+		return true
+	}
+	return false
+}
+
+func isLicenseName(base string) bool {
+	if base == "license" || base == "licence" ||
+		strings.HasPrefix(base, "license.") || strings.HasPrefix(base, "licence.") {
+		return true
+	}
+	switch base {
+	case "copying", "notice", "authors", "unlicense":
 		return true
 	}
 	return false

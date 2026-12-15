@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 
 	"github.com/spf13/cobra"
 
+	"github.com/ernilambar/hutch/internal/app"
 	"github.com/ernilambar/hutch/internal/bundle"
 	"github.com/ernilambar/hutch/internal/config"
 	"github.com/ernilambar/hutch/internal/exit"
@@ -102,6 +104,10 @@ func prepare(ctx context.Context, opts Options, arg string, stderr io.Writer) (p
 	if err != nil {
 		return prepared{}, err
 	}
+	liveHead, err := client.HeadOID(ctx, pr.Number)
+	if err != nil {
+		return prepared{}, err
+	}
 	issues, err := client.Issues(ctx, meta)
 	if err != nil {
 		return prepared{}, err
@@ -140,7 +146,25 @@ func prepare(ctx context.Context, opts Options, arg string, stderr io.Writer) (p
 		}
 	}
 
+	previousHead, previousReview, hasPrevious, err := bundle.FindPreviousReview(
+		paths.Data, pr.Owner, pr.Repo, pr.Number, refs.Head)
+	if err != nil {
+		return prepared{}, exit.Errorf(exit.Failure, "find previous review: %v", err)
+	}
+	var interDiff []byte
+	if hasPrevious {
+		interDiff, err = gitx.InterDiff(ctx, opts.Runner, clone.Path, previousHead, refs.Head)
+		if err != nil {
+			return prepared{}, err
+		}
+	}
+
 	var notes []string
+	if liveHead != refs.Head {
+		notes = append(notes, fmt.Sprintf(
+			"pull request head moved from %s to %s after checks were read; CI data may belong to a different commit",
+			refs.Head, liveHead))
+	}
 	for _, issue := range issues {
 		if issue.FetchError != "" {
 			notes = append(notes, fmt.Sprintf("issue %s#%d could not be fetched: %s",
@@ -160,18 +184,33 @@ func prepare(ctx context.Context, opts Options, arg string, stderr io.Writer) (p
 		Notes:       notes,
 	}
 	dir, err := bundle.Write(bundle.Input{
-		Model:     model,
-		Diff:      diff,
-		FullDiff:  size.FullDiff,
-		Manifests: manifests,
-		BaseRef:   refs.Base,
-		BaseOID:   baseOID,
-		MergeBase: mergeBase,
-		DataRoot:  paths.Data,
-		Now:       opts.Now(),
+		Model:          model,
+		Diff:           diff,
+		FullDiff:       size.FullDiff,
+		Manifests:      manifests,
+		BaseRef:        refs.Base,
+		BaseOID:        baseOID,
+		MergeBase:      mergeBase,
+		PreviousHead:   previousHead,
+		PreviousReview: previousReview,
+		InterDiff:      interDiff,
+		DataRoot:       paths.Data,
+		Now:            opts.Now(),
 	})
 	if err != nil {
 		return prepared{}, err
+	}
+	removed, err := bundle.Prune(paths.Data, pr.Owner, pr.Repo, pr.Number, refs.Head, opts.Now())
+	if err != nil {
+		printWarnings(stderr, []string{fmt.Sprintf("prune old bundles: %v", err)})
+	} else if len(removed) > 0 {
+		refsToDelete := make([]string, len(removed))
+		for i, key := range removed {
+			refsToDelete[i] = app.RefNamespace + "pr/" + strconv.Itoa(pr.Number) + "/" + key
+		}
+		if err := gitx.DeleteRefs(ctx, opts.Runner, clone.Path, refsToDelete); err != nil {
+			printWarnings(stderr, []string{fmt.Sprintf("delete old refs: %v", err)})
+		}
 	}
 	return prepared{Bundle: dir, Clone: clone.Path, DataRoot: paths.Data}, nil
 }

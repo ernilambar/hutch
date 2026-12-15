@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,7 +14,7 @@ import (
 func TestPromptPrintsBlocks(t *testing.T) {
 	opts, home, clone := prepareOptions(t, &scriptedRunner{pr: metadataJSON("OPEN")})
 	var stdout, stderr bytes.Buffer
-	if err := Run("test", []string{"prompt", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+	if err := Run(context.Background(), "test", []string{"prompt", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
 		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
 	}
 
@@ -21,7 +22,7 @@ func TestPromptPrintsBlocks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bundlePath := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", prepareHead[:7])
+	bundlePath := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", prepareHead[:12])
 	absBundle, err := filepath.Abs(bundlePath)
 	if err != nil {
 		t.Fatal(err)
@@ -79,7 +80,7 @@ func TestShellQuote(t *testing.T) {
 func TestRootRunsPrompt(t *testing.T) {
 	opts, _, _ := prepareOptions(t, &scriptedRunner{pr: metadataJSON("OPEN")})
 	var stdout, stderr bytes.Buffer
-	if err := Run("test", []string{"owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+	if err := Run(context.Background(), "test", []string{"owner/repo#7"}, &stdout, &stderr, opts); err != nil {
 		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
 	}
 	if !strings.HasPrefix(stdout.String(), "# Run in terminal:\ncd ") {

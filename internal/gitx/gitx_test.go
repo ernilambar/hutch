@@ -115,7 +115,7 @@ func TestFetch(t *testing.T) {
 	if got := git(t, clone, "rev-parse", "refs/remotes/origin/main"); got != originMainBefore {
 		t.Errorf("origin/main moved to %q, want %q", got, originMainBefore)
 	}
-	headRef := app.RefNamespace + "pr/7/" + head[:7]
+	headRef := app.RefNamespace + "pr/7/" + head[:12]
 	if got := git(t, clone, "rev-parse", headRef); got != head {
 		t.Errorf("%s = %q, want %q", headRef, got, head)
 	}
@@ -159,6 +159,44 @@ func TestFetchMissingHead(t *testing.T) {
 	_, err := Fetch(context.Background(), run.Exec{}, clone, "origin", 7, "main", strings.Repeat("f", 40))
 	if !errors.Is(err, ErrHeadMissing) {
 		t.Fatalf("Fetch() error = %v, want ErrHeadMissing", err)
+	}
+}
+
+func TestDeleteRefs(t *testing.T) {
+	requireGit(t)
+	dir := newRepo(t)
+	writeFile(t, dir, "a.txt", []byte("one\n"))
+	head := commitAll(t, dir, "base")
+	ref := app.RefNamespace + "pr/7/abcdef012345"
+	git(t, dir, "update-ref", ref, head)
+	if refs := git(t, dir, "for-each-ref", "--format=%(refname)", app.RefNamespace); !strings.Contains(refs, ref) {
+		t.Fatalf("ref %s not created: %q", ref, refs)
+	}
+
+	if err := DeleteRefs(context.Background(), run.Exec{}, dir, []string{ref}); err != nil {
+		t.Fatalf("DeleteRefs() error: %v", err)
+	}
+	if refs := git(t, dir, "for-each-ref", "--format=%(refname)", app.RefNamespace); strings.Contains(refs, ref) {
+		t.Errorf("ref %s still exists: %q", ref, refs)
+	}
+}
+
+func TestInterDiff(t *testing.T) {
+	requireGit(t)
+	dir := newRepo(t)
+	writeFile(t, dir, "a.txt", []byte("one\n"))
+	old := commitAll(t, dir, "old")
+	writeFile(t, dir, "a.txt", []byte("two\n"))
+	newHead := commitAll(t, dir, "new")
+
+	diff, err := InterDiff(context.Background(), run.Exec{}, dir, old, newHead)
+	if err != nil {
+		t.Fatalf("InterDiff() error: %v", err)
+	}
+	for _, want := range []string{"diff --git a/a.txt b/a.txt", "-one", "+two"} {
+		if !strings.Contains(string(diff), want) {
+			t.Errorf("InterDiff() missing %q:\n%s", want, diff)
+		}
 	}
 }
 

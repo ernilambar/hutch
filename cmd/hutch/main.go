@@ -2,7 +2,10 @@
 package main
 
 import (
+	"context"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/ernilambar/hutch/internal/cli"
 	"github.com/ernilambar/hutch/internal/exit"
@@ -12,7 +15,9 @@ import (
 var version = "0.1.0"
 
 func main() {
-	if err := cli.Run(version, os.Args[1:], os.Stdout, os.Stderr, cli.DefaultOptions()); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := cli.Run(ctx, version, os.Args[1:], os.Stdout, os.Stderr, cli.DefaultOptions()); err != nil {
 		os.Exit(exit.Code(err))
 	}
 }

@@ -27,6 +27,7 @@ type scriptedRunner struct {
 	pr                 string
 	prSequence         []string
 	prIndex            int
+	headOID            string
 	numstat            string
 	catFileMissingHead string
 	calls              []string
@@ -54,6 +55,13 @@ func (s *scriptedRunner) Run(_ context.Context, _, name string, args ...string) 
 	case name == "git" && args[0] == "check-ref-format":
 		return run.Result{}, nil
 	case name == "gh" && args[0] == "pr" && args[1] == "view":
+		if len(args) > 0 && args[len(args)-1] == "headRefOid" {
+			head := s.headOID
+			if head == "" {
+				head = prepareHead
+			}
+			return run.Result{Stdout: []byte(`{"headRefOid":"` + head + `"}`)}, nil
+		}
 		if strings.Contains(joined, "comments,reviews") {
 			return run.Result{Stdout: []byte(`{"comments":[],"reviews":[]}`)}, nil
 		}
@@ -71,6 +79,8 @@ func (s *scriptedRunner) Run(_ context.Context, _, name string, args ...string) 
 	case name == "gh" && args[0] == "api":
 		return run.Result{Stdout: []byte(`{"data":{"repository":{"pullRequest":{"reviewThreads":{"pageInfo":{"hasNextPage":false},"nodes":[]}}}}}`)}, nil
 	case name == "git" && args[0] == "fetch":
+		return run.Result{}, nil
+	case name == "git" && args[0] == "update-ref":
 		return run.Result{}, nil
 	case name == "git" && args[0] == "cat-file":
 		if s.catFileMissingHead != "" && len(args) > 2 && strings.Contains(args[2], s.catFileMissingHead) {
@@ -130,14 +140,14 @@ func prepareOptions(t *testing.T, runner run.Runner) (Options, string, string) {
 func TestPrepareWritesBundle(t *testing.T) {
 	opts, home, _ := prepareOptions(t, &scriptedRunner{pr: metadataJSON("OPEN")})
 	var stdout, stderr bytes.Buffer
-	if err := Run("test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+	if err := Run(context.Background(), "test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
 		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
 	}
 	if stderr.Len() != 0 {
 		t.Errorf("stderr = %q, want empty", stderr.String())
 	}
 
-	want := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", prepareHead[:7])
+	want := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", prepareHead[:12])
 	if got := stdout.String(); got != want+"\n" {
 		t.Errorf("stdout = %q, want only %q", got, want+"\n")
 	}
@@ -150,8 +160,8 @@ func TestPrepareWritesBundle(t *testing.T) {
 		}
 	}
 	latest := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", "latest")
-	if target, err := os.Readlink(latest); err != nil || target != prepareHead[:7] {
-		t.Errorf("latest = %q, %v; want %q", target, err, prepareHead[:7])
+	if target, err := os.Readlink(latest); err != nil || target != prepareHead[:12] {
+		t.Errorf("latest = %q, %v; want %q", target, err, prepareHead[:12])
 	}
 
 	meta, err := os.ReadFile(filepath.Join(want, "meta.json"))
@@ -176,6 +186,9 @@ func TestPrepareWritesBundle(t *testing.T) {
 		if !strings.Contains(string(summary), wantSummary) {
 			t.Errorf("summary.md missing %q:\n%s", wantSummary, summary)
 		}
+	}
+	if strings.Contains(string(summary), "CI data may belong") {
+		t.Errorf("summary.md has a head-move note for a stable head:\n%s", summary)
 	}
 }
 
@@ -203,10 +216,10 @@ func TestPrepareDiffExcludesNonMeasuredFiles(t *testing.T) {
 			runner := &scriptedRunner{pr: metadataJSON("OPEN"), numstat: tt.numstat}
 			opts, home, _ := prepareOptions(t, runner)
 			var stdout, stderr bytes.Buffer
-			if err := Run("test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+			if err := Run(context.Background(), "test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
 				t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
 			}
-			dir := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", prepareHead[:7])
+			dir := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", prepareHead[:12])
 			diff, err := os.ReadFile(filepath.Join(dir, "diff.patch"))
 			if err != nil {
 				t.Fatalf("read diff.patch: %v", err)
@@ -236,13 +249,14 @@ func TestPrepareUsesRefreshedBase(t *testing.T) {
 			metadataJSONFor("release", headB, "OPEN"),
 		},
 		catFileMissingHead: headA,
+		headOID:            headB,
 	}
 	opts, home, _ := prepareOptions(t, runner)
 	var stdout, stderr bytes.Buffer
-	if err := Run("test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+	if err := Run(context.Background(), "test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
 		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
 	}
-	dir := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", headB[:7])
+	dir := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", headB[:12])
 	meta, err := os.ReadFile(filepath.Join(dir, "meta.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -268,10 +282,136 @@ func TestPrepareUsesRefreshedBase(t *testing.T) {
 	}
 }
 
+func TestPrepareNotesMovedHead(t *testing.T) {
+	moved := strings.Repeat("c", 40)
+	runner := &scriptedRunner{pr: metadataJSON("OPEN"), headOID: moved}
+	opts, home, _ := prepareOptions(t, runner)
+	var stdout, stderr bytes.Buffer
+	if err := Run(context.Background(), "test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
+	}
+	dir := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", prepareHead[:12])
+	summary, err := os.ReadFile(filepath.Join(dir, "summary.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(summary), "CI data may belong to a different commit") {
+		t.Errorf("summary.md missing head-move note:\n%s", summary)
+	}
+	meta, err := os.ReadFile(filepath.Join(dir, "meta.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(meta), `"head": "`+prepareHead+`"`) {
+		t.Errorf("meta.json changed the bundled head:\n%s", meta)
+	}
+}
+
+func TestPrepareReReview(t *testing.T) {
+	prevHead := strings.Repeat("a", 40)
+	prevKey := prevHead[:12]
+	opts, home, _ := prepareOptions(t, &scriptedRunner{pr: metadataJSON("OPEN")})
+	prevDir := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", prevKey)
+	if err := os.MkdirAll(prevDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(prevDir, "review.md"), []byte("old review\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(prevDir, "meta.json"), []byte(`{"head":"`+prevHead+`"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	if err := Run(context.Background(), "test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
+	}
+	dir := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", prepareHead[:12])
+	meta, err := os.ReadFile(filepath.Join(dir, "meta.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`"re_review": true`,
+		`"previous_head": "` + prevHead + `"`,
+		`"previous_review": "../` + prevKey + `/review.md"`,
+	} {
+		if !strings.Contains(string(meta), want) {
+			t.Errorf("meta.json missing %s:\n%s", want, meta)
+		}
+	}
+	summary, err := os.ReadFile(filepath.Join(dir, "summary.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "- Re-review: yes (previous head " + prevHead[:7] + ", review ../" + prevKey + "/review.md)"; !strings.Contains(string(summary), want) {
+		t.Errorf("summary.md missing %q:\n%s", want, summary)
+	}
+	interDiff, err := os.ReadFile(filepath.Join(dir, "inter-diff.patch"))
+	if err != nil {
+		t.Fatalf("read inter-diff.patch: %v", err)
+	}
+	if !strings.Contains(string(interDiff), prevHead+".."+prepareHead) {
+		t.Errorf("inter-diff.patch = %q, want diff from %s to %s", interDiff, prevHead, prepareHead)
+	}
+}
+
+func TestPreparePrunesOldBundlesAndRefs(t *testing.T) {
+	runner := &scriptedRunner{pr: metadataJSON("OPEN")}
+	opts, home, _ := prepareOptions(t, runner)
+	prDir := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7")
+	keys := []string{
+		"111111111111", "222222222222", "333333333333",
+		"444444444444", "555555555555", "666666666666",
+	}
+	now := time.Now()
+	for i, key := range keys {
+		dir := filepath.Join(prDir, key)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		mt := now.Add(-time.Duration(len(keys)-i) * time.Hour)
+		if err := os.Chtimes(dir, mt, mt); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var stdout, stderr bytes.Buffer
+	if err := Run(context.Background(), "test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
+	}
+	if _, err := os.Stat(filepath.Join(prDir, prepareHead[:12])); err != nil {
+		t.Errorf("current bundle missing: %v", err)
+	}
+	for _, gone := range keys[:2] {
+		if _, err := os.Stat(filepath.Join(prDir, gone)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("old bundle %s still exists: %v", gone, err)
+		}
+	}
+	for _, kept := range keys[2:] {
+		if _, err := os.Stat(filepath.Join(prDir, kept)); err != nil {
+			t.Errorf("kept bundle %s missing: %v", kept, err)
+		}
+	}
+	for _, gone := range keys[:2] {
+		want := run.Key("git", "update-ref", "-d", app.RefNamespace+"pr/7/"+gone)
+		found := false
+		for _, call := range runner.calls {
+			if call == want {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("calls missing %q", want)
+		}
+	}
+}
+
 func TestPrepareMergedWritesNothing(t *testing.T) {
 	opts, home, _ := prepareOptions(t, &scriptedRunner{pr: metadataJSON("MERGED")})
 	var stdout, stderr bytes.Buffer
-	err := Run("test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts)
+	err := Run(context.Background(), "test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts)
 	if got := exit.Code(err); got != exit.Closed {
 		t.Fatalf("exit code = %d, want %d (error %v)", got, exit.Closed, err)
 	}

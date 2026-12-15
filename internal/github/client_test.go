@@ -43,6 +43,10 @@ func checksKey(required bool) string {
 	return run.Key("gh", args...)
 }
 
+func headOIDKey() string {
+	return run.Key("gh", "pr", "view", strconv.Itoa(testNumber), "--repo", testRepo.String(), "--json", "headRefOid")
+}
+
 func issueKey(number int, repository ref.Repository) string {
 	return run.Key("gh", "issue", "view", strconv.Itoa(number), "--repo", repository.String(), "--json", issueFields)
 }
@@ -221,6 +225,75 @@ func TestLinkedIssues(t *testing.T) {
 		{Repository: testRepo, Number: 44},
 		{Repository: testRepo, Number: 45},
 		{Repository: ref.Repository{Owner: "other", Repo: "repo"}, Number: 46},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("LinkedIssues() = %+v, want %+v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("issue %d = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}
+
+func TestHeadOID(t *testing.T) {
+	head := strings.Repeat("a", 40)
+	t.Run("valid", func(t *testing.T) {
+		fake := &run.Fake{Responses: map[string]run.Result{
+			headOIDKey(): {Stdout: []byte(`{"headRefOid":"` + head + `"}`)},
+		}}
+		got, err := newClient(fake).HeadOID(context.Background(), 7)
+		if err != nil {
+			t.Fatalf("HeadOID() error: %v", err)
+		}
+		if got != head {
+			t.Errorf("HeadOID() = %q, want %q", got, head)
+		}
+	})
+	t.Run("invalid", func(t *testing.T) {
+		fake := &run.Fake{Responses: map[string]run.Result{
+			headOIDKey(): {Stdout: []byte(`{"headRefOid":"nope"}`)},
+		}}
+		if _, err := newClient(fake).HeadOID(context.Background(), 7); exit.Code(err) != exit.Failure {
+			t.Fatalf("exit code = %d, want %d", exit.Code(err), exit.Failure)
+		}
+	})
+	t.Run("failure", func(t *testing.T) {
+		fake := &run.Fake{Responses: map[string]run.Result{
+			headOIDKey(): {ExitCode: 1, Stderr: []byte("boom\n")},
+		}}
+		if _, err := newClient(fake).HeadOID(context.Background(), 7); exit.Code(err) != exit.Failure {
+			t.Fatalf("exit code = %d, want %d", exit.Code(err), exit.Failure)
+		}
+	})
+}
+
+func TestLinkedIssuesKeywords(t *testing.T) {
+	keywords := []string{"fix", "fixes", "fixed", "close", "closes", "closed", "resolve", "resolves", "resolved"}
+	for _, keyword := range keywords {
+		t.Run(keyword, func(t *testing.T) {
+			got := LinkedIssues(PullRequest{Body: keyword + " #45"}, testRepo)
+			if len(got) != 1 || got[0].Repository != testRepo || got[0].Number != 45 {
+				t.Errorf("LinkedIssues(%q) = %+v, want owner/repo#45", keyword, got)
+			}
+		})
+	}
+
+	closing := ClosingIssue{Number: 45}
+	closing.Repository.NameWithOwner = "owner/repo"
+	pr := PullRequest{
+		Title: "Fixes: #45",
+		Body: "Close https://github.com/other/repo/issues/46\n" +
+			"resolved: other/repo#47\n" +
+			"fixed #45\n" +
+			"prefixes #48 and unfixed #49",
+		ClosingIssues: []ClosingIssue{closing},
+	}
+	got := LinkedIssues(pr, testRepo)
+	want := []ref.Issue{
+		{Repository: testRepo, Number: 45},
+		{Repository: ref.Repository{Owner: "other", Repo: "repo"}, Number: 46},
+		{Repository: ref.Repository{Owner: "other", Repo: "repo"}, Number: 47},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("LinkedIssues() = %+v, want %+v", got, want)

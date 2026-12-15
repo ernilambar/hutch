@@ -113,6 +113,74 @@ func TestResolveDepthTwo(t *testing.T) {
 	}
 }
 
+func TestResolveWarnsMissingRoot(t *testing.T) {
+	requireGit(t)
+	root := t.TempDir()
+	clone := cloneAt(t, root, "alpha", remote{"origin", "https://github.com/owner/repo.git"})
+	missing := filepath.Join(t.TempDir(), "missing")
+
+	got, warnings, err := newResolver(config.Config{Roots: []string{missing, root}}).Resolve(context.Background(), testRepo)
+	if err != nil {
+		t.Fatalf("Resolve() error: %v", err)
+	}
+	if got.Path != clone {
+		t.Errorf("Resolve() path = %q, want %q", got.Path, clone)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "cannot scan root "+missing) {
+		t.Errorf("warnings = %q, want a missing-root warning", warnings)
+	}
+}
+
+func TestResolveWarnsUnreadableRoot(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can read any directory")
+	}
+	requireGit(t)
+	root := t.TempDir()
+	clone := cloneAt(t, root, "alpha", remote{"origin", "https://github.com/owner/repo.git"})
+	locked := filepath.Join(t.TempDir(), "locked")
+	if err := os.Mkdir(locked, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+
+	got, warnings, err := newResolver(config.Config{Roots: []string{locked, root}}).Resolve(context.Background(), testRepo)
+	if err != nil {
+		t.Fatalf("Resolve() error: %v", err)
+	}
+	if got.Path != clone {
+		t.Errorf("Resolve() path = %q, want %q", got.Path, clone)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "cannot scan root "+locked) {
+		t.Errorf("warnings = %q, want an unreadable-root warning", warnings)
+	}
+}
+
+func TestResolveSymlinkedClone(t *testing.T) {
+	requireGit(t)
+	actualParent := t.TempDir()
+	actual := cloneAt(t, actualParent, "real", remote{"origin", "https://github.com/owner/repo.git"})
+	root := t.TempDir()
+	link := filepath.Join(root, "linked")
+	if err := os.Symlink(actual, link); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+
+	got, warnings, err := newResolver(config.Config{Roots: []string{root}}).Resolve(context.Background(), testRepo)
+	if err != nil {
+		t.Fatalf("Resolve() error: %v", err)
+	}
+	if got.Path != link {
+		t.Errorf("Resolve() path = %q, want symlink path %q", got.Path, link)
+	}
+	if len(warnings) != 0 {
+		t.Errorf("warnings = %q, want none", warnings)
+	}
+}
+
 func TestResolveSkipsNonGitHubMirror(t *testing.T) {
 	requireGit(t)
 	mirrorRoot, githubRoot := t.TempDir(), t.TempDir()

@@ -3,8 +3,8 @@ name: {{SKILL}}
 description: Review a GitHub pull request from a prepared {{APP}} review bundle. Use only when a {{APP}} bundle path is supplied or the user asks for a {{APP}} review; not for general code review.
 license: MIT
 metadata:
-  author: Nilambar Sharma
-  author_url: https://nilambar.net/
+  author: {{AUTHOR}}
+  author_url: {{AUTHOR_URL}}
 ---
 
 # Pull request reviewer
@@ -60,6 +60,8 @@ every git command that changes state (`checkout`, `switch`, `stash`, `reset`,
    `threads.md`, `conventions.md`, `files.txt`, `diff.patch`,
    `manifests.patch`. If `diff.patch` is absent the change was large: triage
    from `files.txt`, then use `git diff <base_ref>...<head> -- <path>` per file.
+   If `meta.json` says `re_review: true`, read `previous_review` and
+   `inter-diff.patch`, and do not re-raise settled points on unchanged code.
 6. **Blast radius.** For every symbol the pull request renames, removes, or
    changes the signature, return type, or default behavior of, search the tree
    at `<HEAD>`: `git grep -n "<symbol>" <HEAD>`. A caller the change did not

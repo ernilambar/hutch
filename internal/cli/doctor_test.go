@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -38,7 +39,7 @@ func doctorOptions(home string, responses map[string]runpkg.Result) Options {
 func runDoctorCLI(t *testing.T, opts Options) (stdout, stderr string, code int) {
 	t.Helper()
 	var out, errb bytes.Buffer
-	err := Run(testVersion, []string{"doctor"}, &out, &errb, opts)
+	err := Run(context.Background(), testVersion, []string{"doctor"}, &out, &errb, opts)
 	return out.String(), errb.String(), exit.Code(err)
 }
 
@@ -82,6 +83,25 @@ func TestDoctorOK(t *testing.T) {
 	skillFile := filepath.Join(home, ".local", "share", app.DirName, "skill", app.SkillName, "SKILL.md")
 	if _, err := os.Stat(skillFile); err != nil {
 		t.Errorf("skill not extracted: %v", err)
+	}
+}
+
+func TestDoctorRoots(t *testing.T) {
+	home := t.TempDir()
+	root := t.TempDir()
+	missing := filepath.Join(t.TempDir(), "missing")
+	writeConfig(t, home, "roots = [\""+root+"\", \""+missing+"\"]\n")
+	out, errOut, code := runDoctorCLI(t, doctorOptions(home, doctorResponses()))
+	if code != exit.OK {
+		t.Fatalf("code = %d, want 0; stderr: %s", code, errOut)
+	}
+	for _, want := range []string{
+		"ok    root " + root,
+		"warn  root " + missing,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("stdout missing %q\n%s", want, out)
+		}
 	}
 }
 

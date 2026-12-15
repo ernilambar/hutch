@@ -80,6 +80,8 @@ func render() (map[string][]byte, string, error) {
 	replacer := strings.NewReplacer(
 		"{{APP}}", app.Name,
 		"{{SKILL}}", app.SkillName,
+		"{{AUTHOR}}", app.Author,
+		"{{AUTHOR_URL}}", app.AuthorURL,
 	)
 	files := map[string][]byte{}
 	var names []string

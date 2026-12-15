@@ -2,7 +2,11 @@
 
 ## X.X.X - YYYY-MM-DD
 - Added: Doctor command checking gh, git, auth, config, data dir, mapped repos and the extracted skill.
+- Added: Keep the newest five bundles per pull request and prune old bundles and refs
+- Added: Re-review bundles link the prior review and write `inter-diff.patch`
 - Changed: Record `base_ref`, `base_oid`, and `merge_base` in `meta.json`; use them in the review skill
+- Changed: Key bundle directories and pull request refs with 12-character commits
+- Changed: Cancel commands on interrupts and render skill author placeholders
 - Fixed: Parse renamed and non-ASCII paths with `git diff --numstat -z` and ignore user diff color and prefix config
 - Fixed: Recognize partial-clone lines from `git remote -v`
 - Fixed: Classify `.github/workflows` files before git attributes and read attributes from the base branch
@@ -18,6 +22,10 @@
 - Fixed: Preserve concurrent `review.md` writes when replacing a bundle
 - Fixed: Type config read and parse errors and stop requiring `HOME` when XDG paths are set
 - Fixed: Enforce flag-level git and `gh api` allowlists and apply them in the fake runner
+- Fixed: Recognize all GitHub closing keywords and full issue URLs
+- Fixed: Follow symlinked clones, warn about unreadable roots, and check roots in `doctor`
+- Fixed: Tighten docs, composite action, lockfile, and manifest classification
+- Fixed: Note when the pull request head moves while checks are being read
 
 ## 0.1.0 - 2026-12-10
 - Added: Project skeleton with help, version, exit codes, and the lint and test harness.

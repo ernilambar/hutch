@@ -34,7 +34,7 @@ type Refs struct {
 // tree.
 func Fetch(ctx context.Context, runner run.Runner, dir, remote string, number int, base, headOID string) (Refs, error) {
 	baseRef := app.RefNamespace + "base/" + base
-	headRef := app.RefNamespace + "pr/" + strconv.Itoa(number) + "/" + shortOID(headOID)
+	headRef := app.RefNamespace + "pr/" + strconv.Itoa(number) + "/" + oidKey(headOID)
 	prRef := "refs/pull/" + strconv.Itoa(number) + "/head"
 
 	args := []string{
@@ -119,10 +119,26 @@ func FetchOrRefresh(ctx context.Context, runner run.Runner, dir, remote string, 
 	return Fetch(ctx, runner, dir, remote, number, refreshedBase, head)
 }
 
-// shortOID returns the first seven characters of a commit id.
-func shortOID(oid string) string {
-	if len(oid) <= 7 {
+// DeleteRefs removes fetched refs that belong to pruned bundles.
+func DeleteRefs(ctx context.Context, runner run.Runner, dir string, refs []string) error {
+	for _, ref := range refs {
+		args := []string{"update-ref", "-d", ref}
+		result, err := runner.Run(ctx, dir, "git", args...)
+		if err != nil {
+			return err
+		}
+		if result.ExitCode != 0 {
+			return run.Fail("git", args, result)
+		}
+	}
+	return nil
+}
+
+// oidKey returns the first twelve characters of a commit id for refs and
+// bundle directories.
+func oidKey(oid string) string {
+	if len(oid) <= 12 {
 		return oid
 	}
-	return oid[:7]
+	return oid[:12]
 }

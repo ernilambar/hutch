@@ -2,6 +2,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -32,7 +33,7 @@ func DefaultOptions() Options {
 
 // Run executes the command tree with args, writing output to stdout and
 // messages to stderr. A returned error has already been printed.
-func Run(version string, args []string, stdout, stderr io.Writer, opts Options) error {
+func Run(ctx context.Context, version string, args []string, stdout, stderr io.Writer, opts Options) error {
 	if args == nil {
 		// cobra falls back to os.Args when args is nil.
 		args = []string{}
@@ -42,7 +43,7 @@ func Run(version string, args []string, stdout, stderr io.Writer, opts Options) 
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 
-	err := root.Execute()
+	err := root.ExecuteContext(ctx)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "%s: %v\n", app.Name, err)
 		if exit.Code(err) == exit.Usage && !exit.SuppressHint(err) {
