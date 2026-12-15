@@ -34,10 +34,22 @@ npx @nilambar/flatlog validate
 - `make lint` runs the gofmt check, `go vet`, `golangci-lint`, and the
   repository gates for root-level Go files and `os/exec`.
 - `gofmt -w .` formats; `go build ./...` type-checks every package.
-- `CHANGELOG.md` is managed with `npx @nilambar/flatlog`; add entries with that
-  command, then run `npx @nilambar/flatlog validate`. Bullets start with
+- `CHANGELOG.md` is managed with `npx @nilambar/flatlog`; see
+  [Changelog](#changelog).
+
+## Changelog
+
+- Add entries with `npx @nilambar/flatlog bullet "<Prefix>: <Text>"` only under
+  an existing unreleased block (`## X.X.X - YYYY-MM-DD`). Bullets start with
   `Added:`, `Changed:`, or `Fixed:` followed by a capitalized word; wrap
   lowercase names in backticks.
+- Run `npx @nilambar/flatlog next` only when there is no unreleased block and
+  entries need to be added; it creates the unreleased block that `bullet` uses.
+  Do not run it preemptively.
+- An unreleased block, even an empty one, makes
+  `npx @nilambar/flatlog validate <version>` fail. Never leave one in place
+  while a release is being tagged or published.
+- Run `npx @nilambar/flatlog validate` after changelog edits.
 
 ## Conventions
 

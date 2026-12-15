@@ -52,6 +52,20 @@ Bullets start with `Added:`, `Changed:`, or `Fixed:` followed by a capitalized
 word; wrap lowercase names in backticks. `npx @nilambar/flatlog validate` must
 pass before merge.
 
+## Releasing
+
+1. Bump `version` in `cmd/hutch/main.go`.
+2. Promote the unreleased block with
+   `npx @nilambar/flatlog release <version>`.
+3. Run the full checks above, using `npx @nilambar/flatlog validate <version>`.
+4. A maintainer commits the version and changelog changes, pushes `main`,
+   creates an annotated tag `v<version>`, and pushes the tag. The release
+   workflow builds binaries and publishes the release.
+5. Run `npx @nilambar/flatlog next` only when there is no unreleased block and
+   new entries need to be added (for example, after the release is tagged and
+   published). An unreleased block, even an empty one, makes
+   `validate <version>` fail.
+
 ## Guidelines
 
 - Read `AGENTS.md`; it documents the architecture and the rules lint cannot
