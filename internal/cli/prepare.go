@@ -89,6 +89,15 @@ func prepare(ctx context.Context, opts Options, arg string, stderr io.Writer) (p
 		return prepared{}, err
 	}
 
+	baseOID, err := gitx.ResolveCommit(ctx, opts.Runner, clone.Path, refs.Base)
+	if err != nil {
+		return prepared{}, err
+	}
+	mergeBase, err := gitx.MergeBase(ctx, opts.Runner, clone.Path, refs.Base, refs.Head)
+	if err != nil {
+		return prepared{}, err
+	}
+
 	checks, err := client.Checks(ctx, pr.Number)
 	if err != nil {
 		return prepared{}, err
@@ -109,7 +118,7 @@ func prepare(ctx context.Context, opts Options, arg string, stderr io.Writer) (p
 	if err != nil {
 		return prepared{}, err
 	}
-	if err := gitx.Annotate(ctx, opts.Runner, clone.Path, refs.Head, files); err != nil {
+	if err := gitx.Annotate(ctx, opts.Runner, clone.Path, refs.Base, files); err != nil {
 		return prepared{}, err
 	}
 
@@ -153,6 +162,9 @@ func prepare(ctx context.Context, opts Options, arg string, stderr io.Writer) (p
 		Diff:      diff,
 		FullDiff:  size.FullDiff,
 		Manifests: manifests,
+		BaseRef:   refs.Base,
+		BaseOID:   baseOID,
+		MergeBase: mergeBase,
 		DataRoot:  paths.Data,
 		Now:       opts.Now(),
 	})

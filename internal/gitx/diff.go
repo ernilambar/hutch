@@ -11,7 +11,9 @@ import (
 
 // File is one changed file with its line stats and git attributes.
 type File struct {
-	Path      string
+	Path string
+	// OldPath is the source path of a rename or copy, empty otherwise.
+	OldPath   string
 	Additions int
 	Deletions int
 	Binary    bool
@@ -21,7 +23,11 @@ type File struct {
 
 // Numstat returns the files changed between base and head.
 func Numstat(ctx context.Context, runner run.Runner, dir, base, head string) ([]File, error) {
-	args := []string{"diff", "--numstat", "--no-ext-diff", "--no-textconv", base + "..." + head}
+	args := []string{
+		"diff", "--numstat", "-z", "--no-ext-diff", "--no-textconv",
+		"--no-color", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/",
+		base + "..." + head,
+	}
 	result, err := runner.Run(ctx, dir, "git", args...)
 	if err != nil {
 		return nil, err
@@ -30,16 +36,29 @@ func Numstat(ctx context.Context, runner run.Runner, dir, base, head string) ([]
 		return nil, run.Fail("git", args, result)
 	}
 
+	records := strings.Split(string(result.Stdout), "\x00")
 	var files []File
-	for _, line := range strings.Split(string(result.Stdout), "\n") {
-		if line == "" {
+	for i := 0; i < len(records); i++ {
+		record := records[i]
+		if record == "" {
 			continue
 		}
-		fields := strings.SplitN(line, "\t", 3)
+		fields := strings.SplitN(record, "\t", 3)
 		if len(fields) != 3 {
-			return nil, exit.Errorf(exit.Failure, "git diff --numstat: unexpected line %q", line)
+			return nil, exit.Errorf(exit.Failure, "git diff --numstat: unexpected record %q", record)
 		}
 		file := File{Path: fields[2]}
+		if fields[2] == "" {
+			if i+2 >= len(records) {
+				return nil, exit.Errorf(exit.Failure, "git diff --numstat: missing rename paths after %q", record)
+			}
+			file.OldPath = records[i+1]
+			file.Path = records[i+2]
+			i += 2
+			if file.OldPath == "" || file.Path == "" {
+				return nil, exit.Errorf(exit.Failure, "git diff --numstat: empty rename path after %q", record)
+			}
+		}
 		if fields[0] == "-" && fields[1] == "-" {
 			file.Binary = true
 		} else {
@@ -58,9 +77,9 @@ func Numstat(ctx context.Context, runner run.Runner, dir, base, head string) ([]
 	return files, nil
 }
 
-// Annotate sets Generated and Vendored on files from head's git attributes,
-// regardless of the working tree.
-func Annotate(ctx context.Context, runner run.Runner, dir, head string, files []File) error {
+// Annotate sets Generated and Vendored on files from the git attributes at
+// source, usually the fetched base ref, regardless of the working tree.
+func Annotate(ctx context.Context, runner run.Runner, dir, source string, files []File) error {
 	if len(files) == 0 {
 		return nil
 	}
@@ -70,7 +89,7 @@ func Annotate(ctx context.Context, runner run.Runner, dir, head string, files []
 		paths[i] = file.Path
 		index[file.Path] = i
 	}
-	args := []string{"check-attr", "-z", "--source=" + head, "linguist-generated", "linguist-vendored", "--"}
+	args := []string{"check-attr", "-z", "--source=" + source, "linguist-generated", "linguist-vendored", "--"}
 	args = append(args, paths...)
 	result, err := runner.Run(ctx, dir, "git", args...)
 	if err != nil {
@@ -105,7 +124,11 @@ func attributeSet(value string) bool {
 // Patch returns the diff between base and head for every path, or only for the
 // given paths. External diff drivers and text conversions are disabled.
 func Patch(ctx context.Context, runner run.Runner, dir, base, head string, paths ...string) ([]byte, error) {
-	args := []string{"diff", "--no-ext-diff", "--no-textconv", base + "..." + head}
+	args := []string{
+		"diff", "--no-ext-diff", "--no-textconv",
+		"--no-color", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/",
+		base + "..." + head,
+	}
 	if len(paths) > 0 {
 		args = append(args, "--")
 		args = append(args, paths...)

@@ -69,6 +69,12 @@ const (
 
 // Classify returns the category of a changed file.
 func Classify(file gitx.File) Class {
+	path := strings.ToLower(file.Path)
+	base := strings.ToLower(filepath.Base(file.Path))
+	if strings.HasPrefix(path, ".github/workflows/") {
+		return Workflow
+	}
+
 	switch {
 	case file.Generated:
 		return Generated
@@ -78,11 +84,7 @@ func Classify(file gitx.File) Class {
 		return Binary
 	}
 
-	path := strings.ToLower(file.Path)
-	base := strings.ToLower(filepath.Base(file.Path))
 	switch {
-	case strings.HasPrefix(path, ".github/workflows/"):
-		return Workflow
 	case lockfiles[base]:
 		return Lockfile
 	case manifests[base]:
@@ -152,12 +154,22 @@ func Measure(files []gitx.File) Size {
 	return size
 }
 
-// Manifests returns the paths of the dependency manifests in files.
+// Manifests returns the paths of the dependency manifests in files. A renamed
+// manifest contributes both its old and new paths so its diff is included.
 func Manifests(files []gitx.File) []string {
 	var paths []string
+	seen := map[string]bool{}
+	add := func(path string) {
+		if path == "" || seen[path] {
+			return
+		}
+		seen[path] = true
+		paths = append(paths, path)
+	}
 	for _, file := range files {
 		if Classify(file) == Manifest {
-			paths = append(paths, file.Path)
+			add(file.OldPath)
+			add(file.Path)
 		}
 	}
 	return paths

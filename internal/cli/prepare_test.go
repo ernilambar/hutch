@@ -16,7 +16,11 @@ import (
 	"github.com/ernilambar/hutch/internal/run"
 )
 
-const prepareHead = "0123456789abcdef0123456789abcdef01234567"
+const (
+	prepareHead      = "0123456789abcdef0123456789abcdef01234567"
+	prepareBaseOID   = "1111111111111111111111111111111111111111"
+	prepareMergeBase = "2222222222222222222222222222222222222222"
+)
 
 // scriptedRunner answers the commands a prepare run makes.
 type scriptedRunner struct {
@@ -37,7 +41,12 @@ func (s *scriptedRunner) Run(_ context.Context, _, name string, args ...string) 
 	case name == "git" && len(args) == 2 && args[0] == "remote" && args[1] == "-v":
 		return run.Result{Stdout: []byte("origin\thttps://github.com/owner/repo.git (fetch)\n")}, nil
 	case name == "git" && args[0] == "rev-parse":
-		return run.Result{Stdout: []byte("false\n")}, nil
+		if len(args) > 1 && args[1] == "--is-shallow-repository" {
+			return run.Result{Stdout: []byte("false\n")}, nil
+		}
+		return run.Result{Stdout: []byte(prepareBaseOID + "\n")}, nil
+	case name == "git" && args[0] == "merge-base":
+		return run.Result{Stdout: []byte(prepareMergeBase + "\n")}, nil
 	case name == "git" && args[0] == "check-ref-format":
 		return run.Result{}, nil
 	case name == "gh" && args[0] == "pr" && args[1] == "view":
@@ -125,7 +134,11 @@ func TestPrepareWritesBundle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, wantMeta := range []string{`"state": "OPEN"`, `"re_review": false`, `"head": "` + prepareHead + `"`, `"created_at": "2026-12-10T12:00:00Z"`} {
+	for _, wantMeta := range []string{
+		`"state": "OPEN"`, `"re_review": false`, `"head": "` + prepareHead + `"`,
+		`"base_ref": "` + app.RefNamespace + `base/main"`, `"base_oid": "` + prepareBaseOID + `"`,
+		`"merge_base": "` + prepareMergeBase + `"`, `"created_at": "2026-12-10T12:00:00Z"`,
+	} {
 		if !strings.Contains(string(meta), wantMeta) {
 			t.Errorf("meta.json missing %s:\n%s", wantMeta, meta)
 		}

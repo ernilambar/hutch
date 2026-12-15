@@ -27,6 +27,12 @@ type Input struct {
 	// Manifests is the patch limited to dependency manifests. It is always
 	// written, even when empty.
 	Manifests []byte
+	// BaseRef is the fetched base ref, for example refs/.../base/main.
+	BaseRef string
+	// BaseOID is the commit the fetched base ref points to.
+	BaseOID string
+	// MergeBase is the merge base of the fetched base ref and head.
+	MergeBase string
 	DataRoot  string
 	Now       time.Time
 }
@@ -40,6 +46,9 @@ type Meta struct {
 	Draft      bool   `json:"draft"`
 	Head       string `json:"head"`
 	Base       string `json:"base"`
+	BaseRef    string `json:"base_ref"`
+	BaseOID    string `json:"base_oid"`
+	MergeBase  string `json:"merge_base"`
 	Remote     string `json:"remote"`
 	ClonePath  string `json:"clone_path"`
 	ReReview   bool   `json:"re_review"`

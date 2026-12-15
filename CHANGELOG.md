@@ -2,6 +2,10 @@
 
 ## X.X.X - YYYY-MM-DD
 - Added: Doctor command checking gh, git, auth, config, data dir, mapped repos and the extracted skill.
+- Changed: Record `base_ref`, `base_oid`, and `merge_base` in `meta.json`; use them in the review skill
+- Fixed: Parse renamed and non-ASCII paths with `git diff --numstat -z` and ignore user diff color and prefix config
+- Fixed: Recognize partial-clone lines from `git remote -v`
+- Fixed: Classify `.github/workflows` files before git attributes and read attributes from the base branch
 
 ## 0.1.0 - 2026-12-10
 - Added: Project skeleton with help, version, exit codes, and the lint and test harness.

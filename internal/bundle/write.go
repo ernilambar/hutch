@@ -286,6 +286,9 @@ func summaryBody(in Input) string {
 	b.WriteString("- Re-review: no\n")
 	fmt.Fprintf(&b, "- Local clone: %s   Remote: %s\n", m.Clone.Path, m.Clone.Remote)
 	b.WriteString("- Test commands: not detected\n")
+	if hasGitAttributes(m.Files) {
+		b.WriteString("- Note: .gitattributes changed; git attribute rules can affect file classification.\n")
+	}
 	for _, note := range m.Notes {
 		fmt.Fprintf(&b, "- Note: %s\n", note)
 	}
@@ -304,6 +307,9 @@ func writeMeta(dir string, in Input) error {
 		Draft:      m.PR.IsDraft,
 		Head:       m.PR.HeadRefOid,
 		Base:       m.PR.BaseRefName,
+		BaseRef:    in.BaseRef,
+		BaseOID:    in.BaseOID,
+		MergeBase:  in.MergeBase,
 		Remote:     m.Clone.Remote,
 		ClonePath:  m.Clone.Path,
 		ReReview:   false,
@@ -317,6 +323,16 @@ func writeMeta(dir string, in Input) error {
 }
 
 // --- formatting helpers ---
+
+// hasGitAttributes reports whether the change includes a .gitattributes file.
+func hasGitAttributes(files []gitx.File) bool {
+	for _, file := range files {
+		if filepath.Base(file.Path) == ".gitattributes" {
+			return true
+		}
+	}
+	return false
+}
 
 func draftLabel(draft bool) string {
 	if draft {

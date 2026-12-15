@@ -196,11 +196,16 @@ func parseRemoteLine(line string) (name, url string, ok bool) {
 	}
 	name = strings.TrimSpace(fields[0])
 	rest := strings.TrimSpace(fields[1])
-	const fetch = "(fetch)"
-	if name == "" || !strings.HasSuffix(rest, fetch) {
+	const fetch = " (fetch)"
+	index := strings.Index(rest, fetch)
+	if name == "" || index < 0 {
 		return "", "", false
 	}
-	url = strings.TrimSpace(strings.TrimSuffix(rest, fetch))
+	after := rest[index+len(fetch):]
+	if after != "" && !strings.HasPrefix(after, " ") {
+		return "", "", false
+	}
+	url = strings.TrimSpace(rest[:index])
 	if url == "" {
 		return "", "", false
 	}

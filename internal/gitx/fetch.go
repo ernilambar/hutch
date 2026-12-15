@@ -5,8 +5,10 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 
 	"github.com/ernilambar/hutch/internal/app"
+	"github.com/ernilambar/hutch/internal/exit"
 	"github.com/ernilambar/hutch/internal/run"
 )
 
@@ -54,6 +56,40 @@ func Fetch(ctx context.Context, runner run.Runner, dir, remote string, number in
 		return Refs{}, ErrHeadMissing
 	}
 	return Refs{Base: baseRef, Head: headOID, Remote: remote}, nil
+}
+
+// ResolveCommit returns the commit id that ref points to.
+func ResolveCommit(ctx context.Context, runner run.Runner, dir, ref string) (string, error) {
+	args := []string{"rev-parse", ref + "^{commit}"}
+	result, err := runner.Run(ctx, dir, "git", args...)
+	if err != nil {
+		return "", err
+	}
+	if result.ExitCode != 0 {
+		return "", run.Fail("git", args, result)
+	}
+	oid := strings.TrimSpace(string(result.Stdout))
+	if oid == "" {
+		return "", exit.Errorf(exit.Failure, "git %s: empty commit id", strings.Join(args, " "))
+	}
+	return oid, nil
+}
+
+// MergeBase returns the merge base commit of two commits.
+func MergeBase(ctx context.Context, runner run.Runner, dir, left, right string) (string, error) {
+	args := []string{"merge-base", left, right}
+	result, err := runner.Run(ctx, dir, "git", args...)
+	if err != nil {
+		return "", err
+	}
+	if result.ExitCode != 0 {
+		return "", run.Fail("git", args, result)
+	}
+	oid := strings.TrimSpace(string(result.Stdout))
+	if oid == "" {
+		return "", exit.Errorf(exit.Failure, "git %s: empty merge base", strings.Join(args, " "))
+	}
+	return oid, nil
 }
 
 // FetchOrRefresh fetches the refs. When headOID is not present it calls

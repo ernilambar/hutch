@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ernilambar/hutch/internal/app"
 	"github.com/ernilambar/hutch/internal/exit"
 	"github.com/ernilambar/hutch/internal/github"
 	"github.com/ernilambar/hutch/internal/gitx"
@@ -17,9 +18,12 @@ import (
 )
 
 var (
-	testRepo = ref.Repository{Owner: "owner", Repo: "repo"}
-	testHead = "0123456789abcdef0123456789abcdef01234567"
-	testNow  = time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	testRepo      = ref.Repository{Owner: "owner", Repo: "repo"}
+	testHead      = "0123456789abcdef0123456789abcdef01234567"
+	testBaseRef   = app.RefNamespace + "base/main"
+	testBaseOID   = "1111111111111111111111111111111111111111"
+	testMergeBase = "2222222222222222222222222222222222222222"
+	testNow       = time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 )
 
 func testModel() github.Model {
@@ -84,6 +88,9 @@ func testInput(dataRoot string) Input {
 		Diff:      []byte("diff --git a/internal/x.go b/internal/x.go\n"),
 		FullDiff:  true,
 		Manifests: []byte("diff --git a/go.mod b/go.mod\n"),
+		BaseRef:   testBaseRef,
+		BaseOID:   testBaseOID,
+		MergeBase: testMergeBase,
 		DataRoot:  dataRoot,
 		Now:       testNow,
 	}
@@ -106,6 +113,7 @@ func TestClassify(t *testing.T) {
 		{"go mod", gitx.File{Path: "go.mod"}, Manifest},
 		{"npm manifest", gitx.File{Path: "package.json"}, Manifest},
 		{"workflow", gitx.File{Path: ".github/workflows/ci.yml"}, Workflow},
+		{"generated workflow", gitx.File{Path: ".github/workflows/ci.yml", Generated: true}, Workflow},
 		{"binary", gitx.File{Path: "logo.png", Binary: true}, Binary},
 		{"generated", gitx.File{Path: "out.js", Generated: true}, Generated},
 		{"vendored", gitx.File{Path: "vendor/lib.go", Vendored: true}, Vendored},
@@ -285,12 +293,45 @@ func TestWriteLayoutAndContent(t *testing.T) {
 		State:      "OPEN",
 		Head:       testHead,
 		Base:       "main",
+		BaseRef:    testBaseRef,
+		BaseOID:    testBaseOID,
+		MergeBase:  testMergeBase,
 		Remote:     "upstream",
 		ClonePath:  "/clone",
 		CreatedAt:  "2026-12-10T12:00:00Z",
 	}
 	if meta != want {
 		t.Errorf("meta = %+v, want %+v", meta, want)
+	}
+}
+
+func TestManifestsRenamed(t *testing.T) {
+	files := []gitx.File{{Path: "sub/package.json", OldPath: "package.json"}}
+	got := Manifests(files)
+	want := []string{"package.json", "sub/package.json"}
+	if len(got) != len(want) {
+		t.Fatalf("Manifests() = %q, want %q", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("Manifests()[%d] = %q, want %q", i, got[i], want[i])
+		}
+	}
+}
+
+func TestWriteSummaryNotesGitAttributes(t *testing.T) {
+	in := testInput(t.TempDir())
+	in.Model.Files = append(in.Model.Files, gitx.File{Path: ".gitattributes", Additions: 1})
+	dir, err := Write(in)
+	if err != nil {
+		t.Fatalf("Write() error: %v", err)
+	}
+	summary, err := os.ReadFile(filepath.Join(dir, "summary.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(summary), ".gitattributes changed") {
+		t.Errorf("summary.md missing the .gitattributes note:\n%s", summary)
 	}
 }
 

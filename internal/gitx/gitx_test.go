@@ -152,26 +152,73 @@ func TestNumstat(t *testing.T) {
 	}
 }
 
-func TestAnnotateUsesHeadAttributes(t *testing.T) {
+func TestNumstatRenamesAndNonASCII(t *testing.T) {
+	requireGit(t)
+	dir := newRepo(t)
+	writeFile(t, dir, "package.json", []byte(`{"name":"x"}`+"\n"))
+	writeFile(t, dir, "café.go", []byte("package x\n"))
+	base := commitAll(t, dir, "base")
+	if err := os.MkdirAll(filepath.Join(dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "mv", "package.json", "sub/package.json")
+	writeFile(t, dir, "café.go", []byte("package x\n\nvar Y = 1\n"))
+	head := commitAll(t, dir, "head")
+
+	files, err := Numstat(context.Background(), run.Exec{}, dir, base, head)
+	if err != nil {
+		t.Fatalf("Numstat() error: %v", err)
+	}
+	byPath := map[string]File{}
+	for _, file := range files {
+		byPath[file.Path] = file
+	}
+	renamed, ok := byPath["sub/package.json"]
+	if !ok {
+		t.Fatalf("files = %+v, want destination path sub/package.json", files)
+	}
+	if renamed.OldPath != "package.json" {
+		t.Errorf("renamed OldPath = %q, want package.json", renamed.OldPath)
+	}
+	if _, ok := byPath["café.go"]; !ok {
+		t.Errorf("files = %+v, want literal café.go path", files)
+	}
+	if _, ok := byPath[`"caf\303\251.go"`]; ok {
+		t.Errorf("files = %+v, want no C-quoted path", files)
+	}
+
+	patch, err := Patch(context.Background(), run.Exec{}, dir, base, head, renamed.OldPath, renamed.Path)
+	if err != nil {
+		t.Fatalf("Patch() error: %v", err)
+	}
+	for _, want := range []string{"rename from package.json", "rename to sub/package.json"} {
+		if !strings.Contains(string(patch), want) {
+			t.Errorf("renamed patch missing %q:\n%s", want, patch)
+		}
+	}
+}
+
+func TestAnnotateUsesBaseAttributes(t *testing.T) {
 	requireGit(t)
 	dir := newRepo(t)
 	writeFile(t, dir, "a.txt", []byte("base\n"))
-	base := commitAll(t, dir, "base")
 	writeFile(t, dir, ".gitattributes", []byte("generated.js linguist-generated\nvendor/lib.js linguist-vendored\n"))
+	base := commitAll(t, dir, "base")
+	writeFile(t, dir, ".gitattributes", []byte("generated.js linguist-generated\nvendor/lib.js linguist-vendored\n* linguist-generated\n"))
 	writeFile(t, dir, "generated.js", []byte("// generated\n"))
 	writeFile(t, dir, "vendor/lib.js", []byte("// vendored\n"))
+	writeFile(t, dir, "app.go", []byte("package app\n"))
 	head := commitAll(t, dir, "head")
 	git(t, dir, "checkout", "-q", base)
-
-	if _, err := os.Stat(filepath.Join(dir, ".gitattributes")); err == nil {
-		t.Fatal(".gitattributes present in the working tree, want it only at head")
+	if err := os.Remove(filepath.Join(dir, ".gitattributes")); err != nil {
+		t.Fatal(err)
 	}
 
 	files, err := Numstat(context.Background(), run.Exec{}, dir, base, head)
 	if err != nil {
 		t.Fatalf("Numstat() error: %v", err)
 	}
-	if err := Annotate(context.Background(), run.Exec{}, dir, head, files); err != nil {
+	if err := Annotate(context.Background(), run.Exec{}, dir, base, files); err != nil {
 		t.Fatalf("Annotate() error: %v", err)
 	}
 	byPath := map[string]File{}
@@ -179,13 +226,70 @@ func TestAnnotateUsesHeadAttributes(t *testing.T) {
 		byPath[file.Path] = file
 	}
 	if !byPath["generated.js"].Generated {
-		t.Errorf("generated.js = %+v, want Generated", byPath["generated.js"])
+		t.Errorf("generated.js = %+v, want Generated from base attributes", byPath["generated.js"])
 	}
 	if !byPath["vendor/lib.js"].Vendored {
-		t.Errorf("vendor/lib.js = %+v, want Vendored", byPath["vendor/lib.js"])
+		t.Errorf("vendor/lib.js = %+v, want Vendored from base attributes", byPath["vendor/lib.js"])
+	}
+	if byPath["app.go"].Generated {
+		t.Errorf("app.go = %+v, want PR-authored attributes ignored", byPath["app.go"])
 	}
 	if byPath["generated.js"].Vendored || byPath["vendor/lib.js"].Generated {
 		t.Errorf("attributes leaked between files: %+v", byPath)
+	}
+}
+
+func TestDiffIgnoresUserConfig(t *testing.T) {
+	requireGit(t)
+	dir := newRepo(t)
+	writeFile(t, dir, "a.txt", []byte("one\n"))
+	base := commitAll(t, dir, "base")
+	writeFile(t, dir, "a.txt", []byte("one\ntwo\n"))
+	head := commitAll(t, dir, "head")
+	git(t, dir, "config", "color.diff", "always")
+	git(t, dir, "config", "diff.noprefix", "true")
+	git(t, dir, "config", "diff.relative", "true")
+
+	files, err := Numstat(context.Background(), run.Exec{}, dir, base, head)
+	if err != nil {
+		t.Fatalf("Numstat() error: %v", err)
+	}
+	if len(files) != 1 || files[0].Path != "a.txt" || files[0].Additions != 1 {
+		t.Fatalf("Numstat() = %+v, want one addition to a.txt", files)
+	}
+	patch, err := Patch(context.Background(), run.Exec{}, dir, base, head)
+	if err != nil {
+		t.Fatalf("Patch() error: %v", err)
+	}
+	if strings.Contains(string(patch), "\x1b[") {
+		t.Errorf("Patch() contains ANSI escapes even with color.diff=always:\n%q", patch)
+	}
+	if !strings.Contains(string(patch), "diff --git a/a.txt b/a.txt") {
+		t.Errorf("Patch() lacks standard prefixes:\n%s", patch)
+	}
+}
+
+func TestResolveCommitAndMergeBase(t *testing.T) {
+	requireGit(t)
+	dir := newRepo(t)
+	writeFile(t, dir, "a.txt", []byte("one\n"))
+	base := commitAll(t, dir, "base")
+	writeFile(t, dir, "a.txt", []byte("two\n"))
+	head := commitAll(t, dir, "head")
+
+	oid, err := ResolveCommit(context.Background(), run.Exec{}, dir, "HEAD")
+	if err != nil {
+		t.Fatalf("ResolveCommit() error: %v", err)
+	}
+	if oid != head {
+		t.Errorf("ResolveCommit() = %q, want %q", oid, head)
+	}
+	mergeBase, err := MergeBase(context.Background(), run.Exec{}, dir, base, head)
+	if err != nil {
+		t.Fatalf("MergeBase() error: %v", err)
+	}
+	if mergeBase != base {
+		t.Errorf("MergeBase() = %q, want %q", mergeBase, base)
 	}
 }
 

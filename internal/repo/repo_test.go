@@ -274,7 +274,10 @@ func TestParseRemoteLine(t *testing.T) {
 		wantOK   bool
 	}{
 		{"origin\thttps://github.com/owner/repo.git (fetch)", "origin", "https://github.com/owner/repo.git", true},
+		{"origin\thttps://github.com/owner/repo.git (fetch) [blob:none]", "origin", "https://github.com/owner/repo.git", true},
+		{"origin\tgit@github.com:owner/repo.git (fetch) [blob:none]", "origin", "git@github.com:owner/repo.git", true},
 		{"upstream\tgit@github.com:owner/repo.git (push)", "", "", false},
+		{"origin\thttps://github.com/owner/repo.git (fetch)extra", "", "", false},
 		{"no tabs", "", "", false},
 		{"\t (fetch)", "", "", false},
 		{"origin\t (fetch)", "", "", false},

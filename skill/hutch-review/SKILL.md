@@ -54,11 +54,12 @@ every git command that changes state (`checkout`, `switch`, `stash`, `reset`,
    - `draft` is true: continue, but the verdict is always **COMMENT**.
 4. **Work in the clone** named by `meta.json` (`clone_path`). Use the head
    commit (`head`) as `<HEAD>` for every code lookup, never `HEAD` or a branch
-   name.
+   name. Use the fetched base ref (`base_ref`) as `<base_ref>`; never resolve
+   the bare branch name in `base`.
 5. **Read the bundle files you need**: `pr.md`, `ci.md`, `issue-*.md`,
    `threads.md`, `conventions.md`, `files.txt`, `diff.patch`,
    `manifests.patch`. If `diff.patch` is absent the change was large: triage
-   from `files.txt`, then use `git diff <base>...<head> -- <path>` per file.
+   from `files.txt`, then use `git diff <base_ref>...<head> -- <path>` per file.
 6. **Blast radius.** For every symbol the pull request renames, removes, or
    changes the signature, return type, or default behavior of, search the tree
    at `<HEAD>`: `git grep -n "<symbol>" <HEAD>`. A caller the change did not
@@ -73,7 +74,9 @@ every git command that changes state (`checkout`, `switch`, `stash`, `reset`,
   `git grep -n "<text>" <HEAD> -- <path>` or `git show <HEAD>:<path>`. Never
   derive line numbers from diff hunk headers.
 - A line that exists only at the base branch is cited as
-  `path/to/file.ext:line (base)`; verify it with `git show <base>:<path>`.
+  `path/to/file.ext:line (base)`; verify it with `git show <base_ref>:<path>`.
+  `merge_base` in `meta.json` is the merge base commit when a direct
+  `git diff <merge_base>..<head>` comparison is needed.
 - Do not report on lines the pull request did not touch unless the change
   breaks them.
 - Do not report a style rule the repository's own tooling does not enforce.
