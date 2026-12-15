@@ -21,8 +21,6 @@ import (
 type prepared struct {
 	// Bundle is the directory written for the head commit.
 	Bundle string
-	// Clone is the local clone the data came from.
-	Clone string
 	// DataRoot is the data directory holding bundles and the extracted skill.
 	DataRoot string
 }
@@ -204,7 +202,7 @@ func prepare(ctx context.Context, opts Options, arg string, stderr io.Writer) (p
 			printWarnings(stderr, []string{fmt.Sprintf("delete old refs: %v", err)})
 		}
 	}
-	return prepared{Bundle: dir, Clone: clone.Path, DataRoot: paths.Data}, nil
+	return prepared{Bundle: dir, DataRoot: paths.Data}, nil
 }
 
 // printWarnings writes non-fatal warnings to stderr.

@@ -56,10 +56,12 @@ every git command that changes state (`checkout`, `switch`, `stash`, `reset`,
    - `state` is not `OPEN`: stop and report that the pull request is closed or
      merged; nothing was reviewed.
    - `draft` is true: continue, but the verdict is always **COMMENT**.
-4. **Work in the clone** named by `meta.json` (`clone_path`). Use the head
-   commit (`head`) as `<head>` for every code lookup, never `HEAD` or a branch
-   name. Use the fetched base ref (`base_ref`) as `<base_ref>`; never resolve
-   the bare branch name in `base`.
+4. **Work in the local clone.** `meta.json` gives its absolute path as
+   `clone_path`; the printed prompt does not include it. Run git commands with
+   `git -C <clone_path>` or change directory there. Use the head commit
+   (`head`) as `<head>` for every code lookup, never `HEAD` or a branch name.
+   Use the fetched base ref (`base_ref`) as `<base_ref>`; never resolve the
+   bare branch name in `base`.
 5. **Read the bundle files you need**: `pr.md`, `ci.md`,
    `issue-<owner>+<repo>-<n>.md`, `threads.md`, `conventions.md`
    (base-branch guidance), `files.txt`, `diff.patch`, `manifests.patch`. If

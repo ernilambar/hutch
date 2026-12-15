@@ -149,24 +149,21 @@ rather than the pull request.
 
 ## Agent usage
 
-`hutch <ref>` prints two blocks:
+`hutch <ref>` prints one paste-ready block:
 
 ```
-# Run in terminal:
-cd /path/to/clone
-
-# Paste into your agent:
 Review PR https://github.com/owner/repo/pull/123. Follow /path/to/hutch-review/SKILL.md.
 Bundle: /path/to/bundle
 Start with summary.md. Save the review to review.md in the bundle.
 ```
 
+The clone path is not printed; the skill reads `clone_path` from `meta.json`.
 Nothing is launched; the prompt works with any agent that can read files and
 run commands.
 
 ### Claude
 
-- Run the `cd` line, then paste the agent block into Claude Code.
+- Paste the block into Claude Code.
 - To avoid a permission prompt for bundle rebuilds, allow
   `Bash(hutch --path-only:*)` in your Claude settings. The rule matches only the
   flag-first order (`hutch --path-only <ref>`).
@@ -176,8 +173,9 @@ run commands.
 
 ### pi and other agents
 
-Use the same two blocks. No launcher or extra configuration is required; the
-agent only needs the bundle path, the skill path, and a shell in the clone.
+Use the same block. No launcher or extra configuration is required; the agent
+only needs the bundle path, the skill path, and a shell where it can run git
+against `clone_path`.
 
 ## Exit codes
 

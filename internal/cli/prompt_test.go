@@ -11,17 +11,13 @@ import (
 	"github.com/ernilambar/hutch/internal/app"
 )
 
-func TestPromptPrintsBlocks(t *testing.T) {
-	opts, home, clone := prepareOptions(t, &scriptedRunner{pr: metadataJSON("OPEN")})
+func TestPromptPrintsBlock(t *testing.T) {
+	opts, home := prepareOptions(t, &scriptedRunner{pr: metadataJSON("OPEN")})
 	var stdout, stderr bytes.Buffer
 	if err := Run(context.Background(), "test", []string{"owner/repo#7"}, &stdout, &stderr, opts); err != nil {
 		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
 	}
 
-	absClone, err := filepath.Abs(clone)
-	if err != nil {
-		t.Fatal(err)
-	}
 	bundlePath := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", prepareHead[:12])
 	absBundle, err := filepath.Abs(bundlePath)
 	if err != nil {
@@ -33,17 +29,11 @@ func TestPromptPrintsBlocks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out := stdout.String()
-	parts := []string{
-		"# Run in terminal:\ncd '" + absClone + "'\n",
-		"# Paste into your agent:\nReview PR https://github.com/owner/repo/pull/7. Follow " + absSkill + ".\n",
-		"Bundle: " + absBundle + "\n",
-		"Start with summary.md. Save the review to review.md in the bundle.\n",
-	}
-	for _, want := range parts {
-		if !strings.Contains(out, want) {
-			t.Errorf("prompt output missing %q:\n%s", want, out)
-		}
+	want := "Review PR https://github.com/owner/repo/pull/7. Follow " + absSkill + ".\n" +
+		"Bundle: " + absBundle + "\n" +
+		"Start with summary.md. Save the review to review.md in the bundle.\n"
+	if out := stdout.String(); out != want {
+		t.Errorf("stdout = %q, want %q", out, want)
 	}
 
 	if _, err := os.Stat(absBundle); err != nil {
@@ -58,21 +48,5 @@ func TestPromptPrintsBlocks(t *testing.T) {
 	}
 	if strings.Contains(string(content), "{{") {
 		t.Error("SKILL.md still contains a placeholder")
-	}
-}
-
-func TestShellQuote(t *testing.T) {
-	tests := []struct {
-		path string
-		want string
-	}{
-		{"/tmp/api", "'/tmp/api'"},
-		{"/tmp/my api", "'/tmp/my api'"},
-		{"/tmp/bob's api", `'/tmp/bob'\''s api'`},
-	}
-	for _, tt := range tests {
-		if got := shellQuote(tt.path); got != tt.want {
-			t.Errorf("shellQuote(%q) = %q, want %q", tt.path, got, tt.want)
-		}
 	}
 }

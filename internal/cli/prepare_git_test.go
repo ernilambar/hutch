@@ -87,7 +87,7 @@ func TestPrepareMetaBaseRefsFromGit(t *testing.T) {
 	gitFixture(t, cloneParent, "clone", "-q", remote, clone)
 
 	runner := realGitRunner{gh: &scriptedRunner{pr: metadataJSONFor("main", head, "OPEN"), headOID: head}}
-	opts, home, _ := prepareOptions(t, runner)
+	opts, home := prepareOptions(t, runner)
 	config := "[repos]\n\"owner/repo\" = \"" + clone + "\"\n"
 	if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte(config), 0o600); err != nil {
 		t.Fatal(err)
