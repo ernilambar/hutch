@@ -169,7 +169,13 @@ func TestDoctorFailures(t *testing.T) {
 		},
 		{
 			name:   "no clone config",
-			want:   []string{"fail  config no clone roots or [repos] mappings"},
+			want:   []string{"fail  config " + configPath("HOME") + " not found; add a clone root or [repos] mapping"},
+			failed: "1 check failed",
+		},
+		{
+			name:   "empty config",
+			config: "# empty\n",
+			want:   []string{"fail  config " + configPath("HOME") + ": no clone roots or [repos] mappings"},
 			failed: "1 check failed",
 		},
 		{
@@ -209,6 +215,7 @@ func TestDoctorFailures(t *testing.T) {
 				t.Errorf("code = %d, want %d", code, exit.Env)
 			}
 			for _, want := range tt.want {
+				want = strings.ReplaceAll(want, configPath("HOME"), configPath(home))
 				if !strings.Contains(out, want) {
 					t.Errorf("stdout missing %q\n%s", want, out)
 				}

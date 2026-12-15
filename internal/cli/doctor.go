@@ -76,14 +76,6 @@ func runDoctor(ctx context.Context, opts Options, stdout io.Writer) error {
 	}
 
 	paths, cfg, warnings, err := config.Load(opts.Getenv)
-	if err != nil {
-		d.fail("config %v", err)
-	} else {
-		d.ok("config %s%s", paths.Config, missingSuffix(paths.Config))
-		for _, warning := range warnings {
-			d.warn("config %s", warning)
-		}
-	}
 
 	if paths.Data == "" {
 		d.fail("data directory not resolved")
@@ -93,10 +85,21 @@ func runDoctor(ctx context.Context, opts Options, stdout io.Writer) error {
 		d.ok("data %s", paths.Data)
 	}
 
-	if err == nil {
-		if len(cfg.Roots) == 0 && len(cfg.Repos) == 0 {
-			d.fail("config no clone roots or [repos] mappings; add one to %s", paths.Config)
-		} else {
+	if err != nil {
+		d.fail("config %v", err)
+	} else {
+		switch {
+		case !fileExists(paths.Config):
+			d.fail("config %s not found; add a clone root or [repos] mapping", paths.Config)
+		case len(cfg.Roots) == 0 && len(cfg.Repos) == 0:
+			d.fail("config %s: no clone roots or [repos] mappings", paths.Config)
+		default:
+			d.ok("config %s", paths.Config)
+		}
+		for _, warning := range warnings {
+			d.warn("config %s", warning)
+		}
+		if len(cfg.Roots) > 0 || len(cfg.Repos) > 0 {
 			if len(cfg.Roots) == 0 {
 				d.ok("roots none configured")
 			}
@@ -140,12 +143,10 @@ func runDoctor(ctx context.Context, opts Options, stdout io.Writer) error {
 	return nil
 }
 
-// missingSuffix marks a config file that does not exist, which is not an error.
-func missingSuffix(path string) string {
-	if _, err := os.Stat(path); err == nil {
-		return ""
-	}
-	return " (not found; defaults apply)"
+// fileExists reports whether path names an existing file.
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 // writableDir creates dir if needed and verifies a file can be written in it.
