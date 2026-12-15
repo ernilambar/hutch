@@ -51,10 +51,10 @@ func TestPrepareMetaBaseRefsFromGit(t *testing.T) {
 		t.Skip("git not installed")
 	}
 	remote := filepath.Join(t.TempDir(), "remote.git")
-	gitFixture(t, t.TempDir(), "init", "--bare", "-q", remote)
+	gitFixture(t, t.TempDir(), "init", "--bare", "-q", "-b", "main", remote)
 
 	source := t.TempDir()
-	gitFixture(t, source, "init", "-q")
+	gitFixture(t, source, "init", "-q", "-b", "main")
 	if err := os.WriteFile(filepath.Join(source, "a.txt"), []byte("one\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

@@ -46,7 +46,7 @@ func cloneAt(t *testing.T, parent, name string, remotes ...remote) string {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	runGit(t, dir, "init", "-q")
+	runGit(t, dir, "init", "-q", "-b", "main")
 	for _, r := range remotes {
 		runGit(t, dir, "remote", "add", r.name, r.url)
 	}

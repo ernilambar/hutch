@@ -57,14 +57,14 @@ func commitAll(t *testing.T, dir, message string) string {
 func newRepo(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	git(t, dir, "init", "-q")
+	git(t, dir, "init", "-q", "-b", "main")
 	return dir
 }
 
 func TestFetch(t *testing.T) {
 	requireGit(t)
 	remote := filepath.Join(t.TempDir(), "remote.git")
-	git(t, t.TempDir(), "init", "--bare", "-q", remote)
+	git(t, t.TempDir(), "init", "--bare", "-q", "-b", "main", remote)
 
 	source := newRepo(t)
 	writeFile(t, source, "a.txt", []byte("one\n"))
@@ -144,7 +144,7 @@ func TestFetch(t *testing.T) {
 func TestFetchMissingHead(t *testing.T) {
 	requireGit(t)
 	remote := filepath.Join(t.TempDir(), "remote.git")
-	git(t, t.TempDir(), "init", "--bare", "-q", remote)
+	git(t, t.TempDir(), "init", "--bare", "-q", "-b", "main", remote)
 	source := newRepo(t)
 	writeFile(t, source, "a.txt", []byte("one\n"))
 	head := commitAll(t, source, "base")
@@ -451,7 +451,7 @@ func TestTreeBlob(t *testing.T) {
 func TestFetchOrRefresh(t *testing.T) {
 	requireGit(t)
 	remote := filepath.Join(t.TempDir(), "remote.git")
-	git(t, t.TempDir(), "init", "--bare", "-q", remote)
+	git(t, t.TempDir(), "init", "--bare", "-q", "-b", "main", remote)
 	source := newRepo(t)
 	writeFile(t, source, "a.txt", []byte("one\n"))
 	head := commitAll(t, source, "base")
@@ -496,7 +496,7 @@ func TestFetchOrRefresh(t *testing.T) {
 func TestFetchOrRefreshUsesRefreshedBase(t *testing.T) {
 	requireGit(t)
 	remote := filepath.Join(t.TempDir(), "remote.git")
-	git(t, t.TempDir(), "init", "--bare", "-q", remote)
+	git(t, t.TempDir(), "init", "--bare", "-q", "-b", "main", remote)
 	source := newRepo(t)
 	writeFile(t, source, "a.txt", []byte("one\n"))
 	commitAll(t, source, "base")
