@@ -31,11 +31,12 @@ type ThreadComments struct {
 
 // Thread is an inline review thread.
 type Thread struct {
-	IsResolved bool           `json:"isResolved"`
-	IsOutdated bool           `json:"isOutdated"`
-	Path       string         `json:"path"`
-	Line       int            `json:"line"`
-	Comments   ThreadComments `json:"comments"`
+	IsResolved   bool           `json:"isResolved"`
+	IsOutdated   bool           `json:"isOutdated"`
+	Path         string         `json:"path"`
+	Line         *int           `json:"line"`
+	OriginalLine *int           `json:"originalLine"`
+	Comments     ThreadComments `json:"comments"`
 }
 
 // Discussion is the prior conversation on a pull request.
@@ -105,6 +106,7 @@ func (c *Client) threadsQuery(number int) string {
           isOutdated
           path
           line
+          originalLine
           comments(first: 100) {
             pageInfo { hasNextPage }
             nodes { author { login } body createdAt }

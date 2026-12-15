@@ -2,6 +2,7 @@ package run
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 )
 
@@ -67,9 +68,9 @@ func checkGH(args []string) error {
 	return fmt.Errorf("subcommand %q is not allowed", strings.Join(args[:2], " "))
 }
 
-// checkAPI allows GET requests and GraphQL queries with an inline query that
-// contains no mutation. Typed fields and file input are rejected because their
-// content cannot be verified to be a static query.
+// checkAPI allows GET requests and GraphQL queries whose query document does
+// not start with a mutation operation. Typed fields and file input are
+// rejected because their content cannot be verified to be a static query.
 func checkAPI(args []string) error {
 	if len(args) == 0 {
 		return fmt.Errorf("api needs an endpoint")
@@ -106,10 +107,77 @@ func checkAPI(args []string) error {
 			return fmt.Errorf("%s is not allowed: its content cannot be verified as a static query", arg)
 		}
 	}
-	if graphql && strings.Contains(strings.ToLower(strings.Join(args, " ")), "mutation") {
-		return fmt.Errorf("graphql mutations are not allowed")
+	if graphql {
+		for _, query := range graphqlQueries(args) {
+			if hasMutationOperation(query) {
+				return fmt.Errorf("graphql mutations are not allowed")
+			}
+		}
 	}
 	return nil
+}
+
+// graphqlQueries extracts the query documents passed as raw fields or in a
+// graphql URL query string.
+func graphqlQueries(args []string) []string {
+	var queries []string
+	add := func(field string) {
+		if strings.HasPrefix(field, "query=") {
+			queries = append(queries, strings.TrimPrefix(field, "query="))
+		}
+	}
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "-f" || arg == "--raw-field":
+			if i+1 < len(args) {
+				add(args[i+1])
+				i++
+			}
+		case strings.HasPrefix(arg, "--raw-field="):
+			add(strings.TrimPrefix(arg, "--raw-field="))
+		case strings.HasPrefix(arg, "-f") && len(arg) > 2:
+			value := strings.TrimPrefix(arg, "-f")
+			add(strings.TrimPrefix(value, "="))
+		}
+	}
+	if strings.HasPrefix(args[0], "graphql?") {
+		raw := strings.TrimPrefix(args[0], "graphql?")
+		if values, err := url.ParseQuery(raw); err == nil {
+			queries = append(queries, values["query"]...)
+		} else if index := strings.Index(raw, "query="); index >= 0 {
+			queries = append(queries, raw[index+len("query="):])
+		}
+	}
+	return queries
+}
+
+// hasMutationOperation reports whether the first GraphQL operation keyword is
+// mutation, skipping leading whitespace, commas and comments.
+func hasMutationOperation(query string) bool {
+	query = strings.TrimPrefix(query, "\ufeff")
+	for i := 0; i < len(query); {
+		switch query[i] {
+		case ' ', '\t', '\r', '\n', ',':
+			i++
+			continue
+		case '#':
+			for i < len(query) && query[i] != '\n' {
+				i++
+			}
+			continue
+		}
+		start := i
+		for i < len(query) && isGraphQLNameByte(query[i]) {
+			i++
+		}
+		return query[start:i] == "mutation"
+	}
+	return false
+}
+
+func isGraphQLNameByte(c byte) bool {
+	return c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
 }
 
 func isGET(method string) bool { return strings.EqualFold(method, "GET") }

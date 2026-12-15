@@ -1,6 +1,7 @@
 package gitx
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -67,18 +68,35 @@ func TestFetch(t *testing.T) {
 
 	source := newRepo(t)
 	writeFile(t, source, "a.txt", []byte("one\n"))
-	commitAll(t, source, "base")
+	base := commitAll(t, source, "base")
 	git(t, source, "branch", "-M", "main")
-	writeFile(t, source, "a.txt", []byte("two\n"))
-	head := commitAll(t, source, "head")
 	git(t, source, "push", "-q", remote, "main")
-	git(t, remote, "update-ref", "refs/pull/7/head", head)
 
 	cloneParent := t.TempDir()
 	clone := filepath.Join(cloneParent, "clone")
 	git(t, cloneParent, "clone", "-q", remote, clone)
 	writeFile(t, clone, "keep.txt", []byte("untouched\n"))
 	statusBefore := git(t, clone, "status", "--porcelain")
+	originMainBefore := git(t, clone, "rev-parse", "refs/remotes/origin/main")
+	if originMainBefore != base {
+		t.Fatalf("origin/main = %q, want base %q", originMainBefore, base)
+	}
+	tagsBefore := git(t, clone, "for-each-ref", "--format=%(refname)", "refs/tags")
+	fetchHeadPath := filepath.Join(clone, ".git", "FETCH_HEAD")
+	fetchHeadSentinel := []byte("sentinel fetch head\n")
+	if err := os.WriteFile(fetchHeadPath, fetchHeadSentinel, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	writeFile(t, source, "main.txt", []byte("main\n"))
+	mainHead := commitAll(t, source, "main head")
+	git(t, source, "push", "-q", remote, "main")
+	writeFile(t, source, "pr.txt", []byte("pr\n"))
+	head := commitAll(t, source, "head")
+	git(t, source, "push", "-q", remote, "HEAD:refs/heads/feature")
+	git(t, source, "tag", "v9", head)
+	git(t, source, "push", "-q", remote, "refs/tags/v9")
+	git(t, remote, "update-ref", "refs/pull/7/head", head)
 
 	refs, err := Fetch(context.Background(), run.Exec{}, clone, "origin", 7, "main", head)
 	if err != nil {
@@ -91,8 +109,11 @@ func TestFetch(t *testing.T) {
 		t.Errorf("Refs = %+v, want head %q from origin", refs, head)
 	}
 
-	if got := git(t, clone, "rev-parse", refs.Base); got != git(t, clone, "rev-parse", "origin/main") {
-		t.Errorf("base ref = %q, want origin/main", got)
+	if got := git(t, clone, "rev-parse", refs.Base); got != mainHead {
+		t.Errorf("base ref = %q, want %q", got, mainHead)
+	}
+	if got := git(t, clone, "rev-parse", "refs/remotes/origin/main"); got != originMainBefore {
+		t.Errorf("origin/main moved to %q, want %q", got, originMainBefore)
 	}
 	headRef := app.RefNamespace + "pr/7/" + head[:7]
 	if got := git(t, clone, "rev-parse", headRef); got != head {
@@ -103,6 +124,20 @@ func TestFetch(t *testing.T) {
 	}
 	if got := git(t, clone, "status", "--porcelain"); got != statusBefore {
 		t.Errorf("working tree changed:\nbefore: %q\nafter: %q", statusBefore, got)
+	}
+	fetchHeadAfter, err := os.ReadFile(fetchHeadPath)
+	if err != nil {
+		t.Fatalf("read FETCH_HEAD: %v", err)
+	}
+	if !bytes.Equal(fetchHeadAfter, fetchHeadSentinel) {
+		t.Errorf("FETCH_HEAD = %q, want %q", fetchHeadAfter, fetchHeadSentinel)
+	}
+	tagsAfter := git(t, clone, "for-each-ref", "--format=%(refname)", "refs/tags")
+	if tagsAfter != tagsBefore {
+		t.Errorf("tags changed from %q to %q", tagsBefore, tagsAfter)
+	}
+	if tags := git(t, clone, "tag", "--list"); tags != "" {
+		t.Errorf("fetched tags = %q, want none", tags)
 	}
 }
 
@@ -390,9 +425,9 @@ func TestFetchOrRefresh(t *testing.T) {
 
 	refreshed := 0
 	refs, err := FetchOrRefresh(context.Background(), run.Exec{}, clone, "origin", 7, "main", strings.Repeat("f", 40),
-		func() (string, error) {
+		func() (string, string, error) {
 			refreshed++
-			return head, nil
+			return "main", head, nil
 		})
 	if err != nil {
 		t.Fatalf("FetchOrRefresh() error: %v", err)
@@ -405,15 +440,59 @@ func TestFetchOrRefresh(t *testing.T) {
 	}
 
 	_, err = FetchOrRefresh(context.Background(), run.Exec{}, clone, "origin", 7, "main", strings.Repeat("f", 40),
-		func() (string, error) { return strings.Repeat("e", 40), nil })
+		func() (string, string, error) { return "main", strings.Repeat("e", 40), nil })
 	if !errors.Is(err, ErrHeadMissing) {
 		t.Fatalf("FetchOrRefresh() error = %v, want ErrHeadMissing", err)
 	}
 
 	wantErr := errors.New("metadata unreadable")
 	_, err = FetchOrRefresh(context.Background(), run.Exec{}, clone, "origin", 7, "main", strings.Repeat("f", 40),
-		func() (string, error) { return "", wantErr })
+		func() (string, string, error) { return "", "", wantErr })
 	if !errors.Is(err, wantErr) {
 		t.Fatalf("FetchOrRefresh() error = %v, want the refresh error", err)
+	}
+}
+
+func TestFetchOrRefreshUsesRefreshedBase(t *testing.T) {
+	requireGit(t)
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	git(t, t.TempDir(), "init", "--bare", "-q", remote)
+	source := newRepo(t)
+	writeFile(t, source, "a.txt", []byte("one\n"))
+	commitAll(t, source, "base")
+	git(t, source, "branch", "-M", "main")
+	git(t, source, "push", "-q", remote, "main")
+	writeFile(t, source, "release.txt", []byte("release\n"))
+	releaseHead := commitAll(t, source, "release")
+	git(t, source, "branch", "release")
+	git(t, source, "push", "-q", remote, "release")
+	writeFile(t, source, "pr.txt", []byte("pr\n"))
+	head := commitAll(t, source, "head")
+	git(t, source, "push", "-q", remote, "HEAD:refs/heads/feature")
+	git(t, remote, "update-ref", "refs/pull/7/head", head)
+
+	cloneParent := t.TempDir()
+	clone := filepath.Join(cloneParent, "clone")
+	git(t, cloneParent, "clone", "-q", remote, clone)
+
+	refs, err := FetchOrRefresh(context.Background(), run.Exec{}, clone, "origin", 7, "main", strings.Repeat("f", 40),
+		func() (string, string, error) { return "release", head, nil })
+	if err != nil {
+		t.Fatalf("FetchOrRefresh() error: %v", err)
+	}
+	if want := app.RefNamespace + "base/release"; refs.Base != want {
+		t.Errorf("Base = %q, want %q", refs.Base, want)
+	}
+	if refs.Head != head {
+		t.Errorf("Head = %q, want %q", refs.Head, head)
+	}
+	if got := git(t, clone, "rev-parse", refs.Base); got != releaseHead {
+		t.Errorf("base ref = %q, want %q", got, releaseHead)
+	}
+
+	_, err = FetchOrRefresh(context.Background(), run.Exec{}, clone, "origin", 7, "main", strings.Repeat("f", 40),
+		func() (string, string, error) { return "release", strings.Repeat("f", 40), nil })
+	if !errors.Is(err, ErrHeadMissing) {
+		t.Fatalf("FetchOrRefresh() error = %v, want ErrHeadMissing", err)
 	}
 }

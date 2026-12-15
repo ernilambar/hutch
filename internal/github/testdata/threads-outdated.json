@@ -1,0 +1,37 @@
+{
+  "data": {
+    "repository": {
+      "pullRequest": {
+        "reviewThreads": {
+          "pageInfo": {"hasNextPage": false},
+          "nodes": [
+            {
+              "isResolved": false,
+              "isOutdated": true,
+              "path": "internal/x.go",
+              "line": null,
+              "originalLine": 12,
+              "comments": {
+                "pageInfo": {"hasNextPage": false},
+                "nodes": [
+                  {"author": {"login": "carol"}, "body": "old nit", "createdAt": "2026-01-04T00:00:00Z"}
+                ]
+              }
+            },
+            {
+              "isResolved": false,
+              "isOutdated": true,
+              "path": "internal/y.go",
+              "line": null,
+              "originalLine": null,
+              "comments": {
+                "pageInfo": {"hasNextPage": false},
+                "nodes": []
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

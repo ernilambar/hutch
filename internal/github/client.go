@@ -151,8 +151,9 @@ func (c *Client) validate(ctx context.Context, pr PullRequest) error {
 	return nil
 }
 
-// Checks fetches the required checks and all checks. A nonzero gh exit means
-// there are no checks to report and is not an error.
+// Checks fetches the required checks and all checks. A nonzero gh exit is
+// reported as a failure unless it only means no checks exist or still carries
+// a JSON check array.
 func (c *Client) Checks(ctx context.Context, number int) (Checks, error) {
 	required, err := c.checkList(ctx, number, true)
 	if err != nil {
@@ -176,17 +177,35 @@ func (c *Client) checkList(ctx context.Context, number int, required bool) ([]Ch
 	if err != nil {
 		return nil, err
 	}
+	trimmed := bytes.TrimSpace(result.Stdout)
 	if result.ExitCode != 0 {
-		return nil, nil
+		if len(trimmed) > 0 {
+			var checks []Check
+			if err := json.Unmarshal(trimmed, &checks); err == nil {
+				return checks, nil
+			}
+		}
+		if noChecksReported(string(result.Stderr)) {
+			return nil, nil
+		}
+		return nil, run.Fail("gh", args, result)
 	}
-	if len(bytes.TrimSpace(result.Stdout)) == 0 {
+	if len(trimmed) == 0 {
 		return nil, nil
 	}
 	var checks []Check
-	if err := json.Unmarshal(result.Stdout, &checks); err != nil {
+	if err := json.Unmarshal(trimmed, &checks); err != nil {
 		return nil, exit.Errorf(exit.Failure, "gh pr checks %s#%d: %v", c.Repo, number, err)
 	}
 	return checks, nil
+}
+
+// noChecksReported reports whether gh's stderr says the pull request has no
+// checks instead of reporting an API or authentication failure.
+func noChecksReported(stderr string) bool {
+	lower := strings.ToLower(stderr)
+	return strings.Contains(lower, "no checks reported") ||
+		strings.Contains(lower, "no required checks reported")
 }
 
 // issueFields are the fields fetched for an issue.

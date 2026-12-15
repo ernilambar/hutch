@@ -28,14 +28,19 @@ type Refs struct {
 }
 
 // Fetch fetches the base branch and the pull request head into dedicated refs
-// and verifies that headOID is present. It never moves HEAD or FETCH_HEAD and
-// never touches the working tree.
+// and verifies that headOID is present. It writes only objects and the
+// explicit fetch refs: it does not move HEAD, write FETCH_HEAD, follow tags,
+// recurse into submodules, update remote-tracking refs, or touch the working
+// tree.
 func Fetch(ctx context.Context, runner run.Runner, dir, remote string, number int, base, headOID string) (Refs, error) {
 	baseRef := app.RefNamespace + "base/" + base
 	headRef := app.RefNamespace + "pr/" + strconv.Itoa(number) + "/" + shortOID(headOID)
 	prRef := "refs/pull/" + strconv.Itoa(number) + "/head"
 
-	args := []string{"fetch", remote,
+	args := []string{
+		"fetch", "--no-write-fetch-head", "--no-tags", "--no-recurse-submodules",
+		"--refmap=",
+		remote,
 		"+refs/heads/" + base + ":" + baseRef,
 		"+" + prRef + ":" + headRef,
 	}
@@ -94,20 +99,24 @@ func MergeBase(ctx context.Context, runner run.Runner, dir, left, right string) 
 
 // FetchOrRefresh fetches the refs. When headOID is not present it calls
 // refresh once to re-read the pull request metadata and fetches again with the
-// new head, so a pull request pushed to during collection still resolves.
-func FetchOrRefresh(ctx context.Context, runner run.Runner, dir, remote string, number int, base, headOID string, refresh func() (string, error)) (Refs, error) {
+// refreshed base branch and head, so a pull request pushed to during
+// collection still resolves.
+func FetchOrRefresh(ctx context.Context, runner run.Runner, dir, remote string, number int, base, headOID string, refresh func() (base, headOID string, err error)) (Refs, error) {
 	refs, err := Fetch(ctx, runner, dir, remote, number, base, headOID)
 	if !errors.Is(err, ErrHeadMissing) {
 		return refs, err
 	}
-	head, err := refresh()
+	refreshedBase, head, err := refresh()
 	if err != nil {
 		return Refs{}, err
+	}
+	if refreshedBase == "" {
+		refreshedBase = base
 	}
 	if head == "" || head == headOID {
 		return Refs{}, ErrHeadMissing
 	}
-	return Fetch(ctx, runner, dir, remote, number, base, head)
+	return Fetch(ctx, runner, dir, remote, number, refreshedBase, head)
 }
 
 // shortOID returns the first seven characters of a commit id.

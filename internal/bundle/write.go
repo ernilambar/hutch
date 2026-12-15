@@ -128,7 +128,8 @@ func writeIssues(dir string, issues []github.Issue) error {
 		if issue.FetchError != "" {
 			continue
 		}
-		name := "issue-" + itoa(issue.Number) + ".md"
+		name := "issue-" + strings.ToLower(issue.Repository.Owner) + "-" +
+			strings.ToLower(issue.Repository.Repo) + "-" + itoa(issue.Number) + ".md"
 		if err := writeMarkdown(dir, name, issueBody(issue)); err != nil {
 			return err
 		}
@@ -206,7 +207,17 @@ func threadsBody(discussion github.Discussion) string {
 		if thread.IsOutdated {
 			state += ", outdated"
 		}
-		fmt.Fprintf(&b, "### %s:%d (%s)\n\n", thread.Path, thread.Line, state)
+		line := thread.Line
+		if line == nil {
+			line = thread.OriginalLine
+		}
+		location := thread.Path
+		if line != nil {
+			location = fmt.Sprintf("%s:%d", thread.Path, *line)
+		} else {
+			state += ", no line"
+		}
+		fmt.Fprintf(&b, "### %s (%s)\n\n", location, state)
 		for _, comment := range thread.Comments.Nodes {
 			fmt.Fprintf(&b, "#### @%s\n\n%s\n\n", comment.Author.Login, comment.Body)
 		}
@@ -365,7 +376,7 @@ func mergeStatus(pr github.PullRequest) string {
 }
 
 func ciSummary(checks github.Checks) string {
-	if len(checks.All) == 0 {
+	if len(checks.All) == 0 && len(checks.Required) == 0 {
 		return "none configured"
 	}
 	required := map[string]bool{}
@@ -373,7 +384,7 @@ func ciSummary(checks github.Checks) string {
 	pending := 0
 	for _, check := range checks.Required {
 		required[check.Name] = true
-		if check.Bucket == "fail" {
+		if failingBucket(check.Bucket) {
 			requiredFailed++
 		}
 		if check.Bucket == "pending" {
@@ -385,7 +396,7 @@ func ciSummary(checks github.Checks) string {
 		if required[check.Name] {
 			continue
 		}
-		if check.Bucket == "fail" {
+		if failingBucket(check.Bucket) {
 			optionalFailed++
 		}
 		if check.Bucket == "pending" {
@@ -393,6 +404,10 @@ func ciSummary(checks github.Checks) string {
 		}
 	}
 	return fmt.Sprintf("%d required failing, %d optional failing, %d pending", requiredFailed, optionalFailed, pending)
+}
+
+func failingBucket(bucket string) bool {
+	return bucket == "fail" || bucket == "cancel"
 }
 
 func issuesSummary(issues []github.Issue) string {

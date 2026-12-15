@@ -24,8 +24,12 @@ const (
 
 // scriptedRunner answers the commands a prepare run makes.
 type scriptedRunner struct {
-	pr    string
-	calls []string
+	pr                 string
+	prSequence         []string
+	prIndex            int
+	numstat            string
+	catFileMissingHead string
+	calls              []string
 }
 
 func (s *scriptedRunner) Run(_ context.Context, _, name string, args ...string) (run.Result, error) {
@@ -53,6 +57,14 @@ func (s *scriptedRunner) Run(_ context.Context, _, name string, args ...string) 
 		if strings.Contains(joined, "comments,reviews") {
 			return run.Result{Stdout: []byte(`{"comments":[],"reviews":[]}`)}, nil
 		}
+		if len(s.prSequence) > 0 {
+			if s.prIndex >= len(s.prSequence) {
+				return run.Result{}, fmt.Errorf("unexpected extra pr view: %s", joined)
+			}
+			payload := s.prSequence[s.prIndex]
+			s.prIndex++
+			return run.Result{Stdout: []byte(payload)}, nil
+		}
 		return run.Result{Stdout: []byte(s.pr)}, nil
 	case name == "gh" && args[0] == "pr" && args[1] == "checks":
 		return run.Result{ExitCode: 1, Stderr: []byte("no checks reported\n")}, nil
@@ -61,21 +73,33 @@ func (s *scriptedRunner) Run(_ context.Context, _, name string, args ...string) 
 	case name == "git" && args[0] == "fetch":
 		return run.Result{}, nil
 	case name == "git" && args[0] == "cat-file":
+		if s.catFileMissingHead != "" && len(args) > 2 && strings.Contains(args[2], s.catFileMissingHead) {
+			return run.Result{ExitCode: 1}, nil
+		}
+		return run.Result{}, nil
+	case name == "git" && args[0] == "check-attr":
 		return run.Result{}, nil
 	case name == "git" && args[0] == "ls-tree":
 		return run.Result{}, nil
 	case name == "git" && args[0] == "diff":
-		return run.Result{}, nil
+		if len(args) > 1 && args[1] == "--numstat" {
+			return run.Result{Stdout: []byte(s.numstat)}, nil
+		}
+		return run.Result{Stdout: []byte("diff-args: " + joined + "\n")}, nil
 	}
 	return run.Result{}, fmt.Errorf("unexpected command: %s", run.Key(name, args...))
 }
 
 func metadataJSON(state string) string {
+	return metadataJSONFor("main", prepareHead, state)
+}
+
+func metadataJSONFor(base, head, state string) string {
 	return fmt.Sprintf(`{"title":"Add widgets","body":"","author":{"login":"someone"},`+
 		`"state":%q,"isDraft":false,"mergeable":"MERGEABLE","mergeStateStatus":"CLEAN",`+
-		`"baseRefName":"main","headRefName":"feature","headRefOid":%q,`+
+		`"baseRefName":%q,"headRefName":"feature","headRefOid":%q,`+
 		`"additions":1,"deletions":0,"changedFiles":1,"closingIssuesReferences":[],`+
-		`"latestReviews":[],"labels":[],"isCrossRepository":false}`, state, prepareHead)
+		`"latestReviews":[],"labels":[],"isCrossRepository":false}`, state, base, head)
 }
 
 func prepareOptions(t *testing.T, runner run.Runner) (Options, string, string) {
@@ -152,6 +176,95 @@ func TestPrepareWritesBundle(t *testing.T) {
 		if !strings.Contains(string(summary), wantSummary) {
 			t.Errorf("summary.md missing %q:\n%s", wantSummary, summary)
 		}
+	}
+}
+
+func TestPrepareDiffExcludesNonMeasuredFiles(t *testing.T) {
+	tests := []struct {
+		name      string
+		numstat   string
+		wantDiff  string
+		forbidSub string
+	}{
+		{
+			name:      "source plus lockfile",
+			numstat:   "10\t0\tsrc.go\x00" + "40000\t0\tpackage-lock.json\x00",
+			wantDiff:  "-- src.go",
+			forbidSub: "package-lock.json",
+		},
+		{
+			name:      "lockfile only",
+			numstat:   "40000\t0\tpackage-lock.json\x00",
+			forbidSub: "package-lock.json",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runner := &scriptedRunner{pr: metadataJSON("OPEN"), numstat: tt.numstat}
+			opts, home, _ := prepareOptions(t, runner)
+			var stdout, stderr bytes.Buffer
+			if err := Run("test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+				t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
+			}
+			dir := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", prepareHead[:7])
+			diff, err := os.ReadFile(filepath.Join(dir, "diff.patch"))
+			if err != nil {
+				t.Fatalf("read diff.patch: %v", err)
+			}
+			if tt.wantDiff == "" && len(diff) != 0 {
+				t.Errorf("diff.patch = %q, want empty", diff)
+			}
+			if tt.wantDiff != "" && !strings.Contains(string(diff), tt.wantDiff) {
+				t.Errorf("diff.patch missing %q:\n%s", tt.wantDiff, diff)
+			}
+			if tt.forbidSub != "" && strings.Contains(string(diff), tt.forbidSub) {
+				t.Errorf("diff.patch contains %q:\n%s", tt.forbidSub, diff)
+			}
+			if _, err := os.Stat(filepath.Join(dir, "manifests.patch")); err != nil {
+				t.Errorf("manifests.patch missing: %v", err)
+			}
+		})
+	}
+}
+
+func TestPrepareUsesRefreshedBase(t *testing.T) {
+	headA := strings.Repeat("a", 40)
+	headB := strings.Repeat("b", 40)
+	runner := &scriptedRunner{
+		prSequence: []string{
+			metadataJSONFor("main", headA, "OPEN"),
+			metadataJSONFor("release", headB, "OPEN"),
+		},
+		catFileMissingHead: headA,
+	}
+	opts, home, _ := prepareOptions(t, runner)
+	var stdout, stderr bytes.Buffer
+	if err := Run("test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
+	}
+	dir := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", headB[:7])
+	meta, err := os.ReadFile(filepath.Join(dir, "meta.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`"base": "release"`,
+		`"base_ref": "` + app.RefNamespace + `base/release"`,
+		`"head": "` + headB + `"`,
+	} {
+		if !strings.Contains(string(meta), want) {
+			t.Errorf("meta.json missing %s:\n%s", want, meta)
+		}
+	}
+	foundReleaseFetch := false
+	for _, call := range runner.calls {
+		if strings.HasPrefix(call, "git fetch") &&
+			strings.Contains(call, "+refs/heads/release:"+app.RefNamespace+"base/release") {
+			foundReleaseFetch = true
+		}
+	}
+	if !foundReleaseFetch {
+		t.Errorf("calls = %q, want a fetch for the refreshed base branch", runner.calls)
 	}
 }
 

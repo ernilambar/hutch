@@ -178,6 +178,32 @@ func TestChecks(t *testing.T) {
 			t.Fatalf("exit code = %d, want %d", exit.Code(err), exit.Failure)
 		}
 	})
+
+	t.Run("nonzero error is not no checks", func(t *testing.T) {
+		fake := &run.Fake{Responses: map[string]run.Result{
+			checksKey(true):  {ExitCode: 1, Stderr: []byte("HTTP 401: Bad credentials\n")},
+			checksKey(false): {Stdout: []byte("[]")},
+		}}
+		if _, err := newClient(fake).Checks(context.Background(), 7); exit.Code(err) != exit.Failure {
+			t.Fatalf("exit code = %d, want %d (error %v)", exit.Code(err), exit.Failure, err)
+		} else if !strings.Contains(err.Error(), "Bad credentials") {
+			t.Errorf("error = %v, want the gh stderr", err)
+		}
+	})
+
+	t.Run("nonzero with valid json is data", func(t *testing.T) {
+		fake := &run.Fake{Responses: map[string]run.Result{
+			checksKey(true):  {ExitCode: 1, Stdout: fixture(t, "checks-required.json")},
+			checksKey(false): {ExitCode: 1, Stdout: fixture(t, "checks-all.json")},
+		}}
+		checks, err := newClient(fake).Checks(context.Background(), 7)
+		if err != nil {
+			t.Fatalf("Checks() error: %v", err)
+		}
+		if len(checks.Required) != 1 || len(checks.All) != 2 {
+			t.Errorf("Checks = %+v, want one required and two all checks", checks)
+		}
+	})
 }
 
 func TestLinkedIssues(t *testing.T) {
@@ -295,8 +321,32 @@ func TestDiscussion(t *testing.T) {
 		if len(discussion.Threads) != 1 || discussion.Threads[0].IsResolved {
 			t.Errorf("Threads = %+v, want one unresolved thread", discussion.Threads)
 		}
+		if discussion.Threads[0].Line == nil || *discussion.Threads[0].Line != 4 {
+			t.Errorf("Line = %v, want 4", discussion.Threads[0].Line)
+		}
 		if discussion.Truncated {
 			t.Error("Truncated = true, want false")
+		}
+	})
+
+	t.Run("outdated null line", func(t *testing.T) {
+		client := newClient(nil)
+		client.Runner = &run.Fake{Responses: graphqlKey(client, fixture(t, "threads-outdated.json"))}
+		discussion, err := client.Discussion(context.Background(), 7)
+		if err != nil {
+			t.Fatalf("Discussion() error: %v", err)
+		}
+		if len(discussion.Threads) != 2 {
+			t.Fatalf("Threads = %+v, want two", discussion.Threads)
+		}
+		if discussion.Threads[0].Line != nil {
+			t.Errorf("Line = %v, want nil", *discussion.Threads[0].Line)
+		}
+		if discussion.Threads[0].OriginalLine == nil || *discussion.Threads[0].OriginalLine != 12 {
+			t.Errorf("OriginalLine = %v, want 12", discussion.Threads[0].OriginalLine)
+		}
+		if discussion.Threads[1].OriginalLine != nil {
+			t.Errorf("OriginalLine = %v, want nil", *discussion.Threads[1].OriginalLine)
 		}
 	})
 
@@ -336,10 +386,25 @@ func TestDiscussion(t *testing.T) {
 	})
 }
 
+func TestDiscussionMutationRepoName(t *testing.T) {
+	repository := ref.Repository{Owner: "graphql-mutations", Repo: "mutation-testing"}
+	client := &Client{Repo: repository, Dir: "/clone"}
+	client.Runner = &run.Fake{Responses: map[string]run.Result{
+		run.Key("gh", "pr", "view", "7", "--repo", repository.String(), "--json", "comments,reviews"): {Stdout: fixture(t, "comments-reviews.json")},
+		run.Key("gh", "api", "graphql", "-f", "query="+client.threadsQuery(7)):                        {Stdout: fixture(t, "threads.json")},
+	}}
+	if _, err := client.Discussion(context.Background(), 7); err != nil {
+		t.Fatalf("Discussion() error: %v", err)
+	}
+	if !strings.Contains(client.threadsQuery(7), "graphql-mutations") {
+		t.Error("threadsQuery() is missing the repository name with mutation")
+	}
+}
+
 func TestThreadsQuery(t *testing.T) {
 	client := newClient(nil)
 	query := client.threadsQuery(7)
-	for _, want := range []string{`repository(owner: "owner", name: "repo")`, "pullRequest(number: 7)", "reviewThreads(first: 100)"} {
+	for _, want := range []string{`repository(owner: "owner", name: "repo")`, "pullRequest(number: 7)", "reviewThreads(first: 100)", "originalLine"} {
 		if !strings.Contains(query, want) {
 			t.Errorf("threadsQuery() missing %q", want)
 		}

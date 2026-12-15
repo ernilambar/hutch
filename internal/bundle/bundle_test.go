@@ -67,7 +67,7 @@ func testModel() github.Model {
 			Threads: []github.Thread{{
 				IsResolved: false,
 				Path:       "internal/x.go",
-				Line:       4,
+				Line:       intPtr(4),
 				Comments: github.ThreadComments{
 					Nodes: []github.ThreadComment{{Author: github.User{Login: "carol"}, Body: "nit"}},
 				},
@@ -213,7 +213,7 @@ func TestWriteLayoutAndContent(t *testing.T) {
 	}
 
 	for _, name := range []string{
-		"summary.md", "meta.json", "pr.md", "ci.md", "issue-45.md", "threads.md",
+		"summary.md", "meta.json", "pr.md", "ci.md", "issue-owner-repo-45.md", "threads.md",
 		"conventions.md", "files.txt", "diff.patch", "manifests.patch",
 	} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
@@ -304,6 +304,115 @@ func TestWriteLayoutAndContent(t *testing.T) {
 		t.Errorf("meta = %+v, want %+v", meta, want)
 	}
 }
+
+func TestDiffPaths(t *testing.T) {
+	files := []gitx.File{
+		{Path: "internal/x.go"},
+		{Path: "package-lock.json"},
+		{Path: "out.js", Generated: true},
+		{Path: "vendor/x.go", Vendored: true},
+		{Path: "sub/package.json", OldPath: "package.json"},
+	}
+	got := DiffPaths(files)
+	want := []string{"internal/x.go", "package.json", "sub/package.json"}
+	if len(got) != len(want) {
+		t.Fatalf("DiffPaths() = %q, want %q", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("DiffPaths()[%d] = %q, want %q", i, got[i], want[i])
+		}
+	}
+}
+
+func TestWriteIssuesQualifiedNames(t *testing.T) {
+	dataRoot := t.TempDir()
+	in := testInput(dataRoot)
+	in.Model.Issues = []github.Issue{
+		{Repository: ref.Repository{Owner: "o", Repo: "a"}, Number: 5, Title: "Issue A"},
+		{Repository: ref.Repository{Owner: "o", Repo: "b"}, Number: 5, Title: "Issue B"},
+	}
+	dir, err := Write(in)
+	if err != nil {
+		t.Fatalf("Write() error: %v", err)
+	}
+	for _, want := range []struct {
+		file  string
+		title string
+	}{
+		{"issue-o-a-5.md", "Issue A"},
+		{"issue-o-b-5.md", "Issue B"},
+	} {
+		content, err := os.ReadFile(filepath.Join(dir, want.file))
+		if err != nil {
+			t.Errorf("missing %s: %v", want.file, err)
+			continue
+		}
+		if !strings.Contains(string(content), want.title) {
+			t.Errorf("%s missing %q", want.file, want.title)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "issue-5.md")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("unqualified issue-5.md should not exist")
+	}
+}
+
+func TestCISummary(t *testing.T) {
+	tests := []struct {
+		name   string
+		checks github.Checks
+		want   string
+	}{
+		{"none", github.Checks{}, "none configured"},
+		{
+			name:   "required only",
+			checks: github.Checks{Required: []github.Check{{Name: "ci", Bucket: "fail"}}},
+			want:   "1 required failing, 0 optional failing, 0 pending",
+		},
+		{
+			name:   "cancelled required",
+			checks: github.Checks{Required: []github.Check{{Name: "ci", Bucket: "cancel"}}},
+			want:   "1 required failing, 0 optional failing, 0 pending",
+		},
+		{
+			name:   "cancelled optional",
+			checks: github.Checks{All: []github.Check{{Name: "lint", Bucket: "cancel"}}},
+			want:   "0 required failing, 1 optional failing, 0 pending",
+		},
+		{
+			name: "pass and pending",
+			checks: github.Checks{All: []github.Check{
+				{Name: "lint", Bucket: "pass"},
+				{Name: "build", Bucket: "pending"},
+			}},
+			want: "0 required failing, 0 optional failing, 1 pending",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ciSummary(tt.checks); got != tt.want {
+				t.Errorf("ciSummary() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestThreadsBodyOutdatedLines(t *testing.T) {
+	body := threadsBody(github.Discussion{Threads: []github.Thread{
+		{Path: "internal/x.go", IsOutdated: true, OriginalLine: intPtr(12)},
+		{Path: "internal/y.go", IsOutdated: true},
+	}})
+	for _, want := range []string{"internal/x.go:12 (unresolved, outdated)", "internal/y.go (unresolved, outdated, no line)"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("threadsBody() missing %q:\n%s", want, body)
+		}
+	}
+	if strings.Contains(body, ":0") {
+		t.Errorf("threadsBody() rendered a zero line:\n%s", body)
+	}
+}
+
+func intPtr(value int) *int { return &value }
 
 func TestManifestsRenamed(t *testing.T) {
 	files := []gitx.File{{Path: "sub/package.json", OldPath: "package.json"}}

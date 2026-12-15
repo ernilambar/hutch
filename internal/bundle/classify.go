@@ -154,6 +154,30 @@ func Measure(files []gitx.File) Size {
 	return size
 }
 
+// DiffPaths returns the paths included in the size measure and full diff.
+// Lockfiles, generated and vendored files are excluded. A renamed file
+// contributes both its old and new paths.
+func DiffPaths(files []gitx.File) []string {
+	var paths []string
+	seen := map[string]bool{}
+	add := func(path string) {
+		if path == "" || seen[path] {
+			return
+		}
+		seen[path] = true
+		paths = append(paths, path)
+	}
+	for _, file := range files {
+		switch Classify(file) {
+		case Lockfile, Generated, Vendored:
+			continue
+		}
+		add(file.OldPath)
+		add(file.Path)
+	}
+	return paths
+}
+
 // Manifests returns the paths of the dependency manifests in files. A renamed
 // manifest contributes both its old and new paths so its diff is included.
 func Manifests(files []gitx.File) []string {

@@ -14,8 +14,10 @@ judgment.
 - `gh` 2.50.0 or newer, authenticated with `gh auth login`.
 - Go 1.27 or newer to build from source.
 
-Hutch never writes to the pull request, its issues, or your working tree. The
-only repository writes are the objects and refs from `git fetch`.
+Hutch never writes to the pull request, its issues, or your working tree.
+`git fetch` writes only objects and explicit private refs; it disables
+`FETCH_HEAD` updates, tag following, remote-tracking updates, and submodule
+recursion.
 
 ## Install
 
@@ -117,7 +119,7 @@ becomes ready. Any failed check makes the command exit 2.
 | `meta.json` | Machine-readable state, draft, head, base, remote, clone path, timestamps |
 | `pr.md` | Title, body, author, labels, mergeability, existing reviews |
 | `ci.md` | Required and all check results |
-| `issue-<n>.md` | Each linked issue with its comments |
+| `issue-<owner>-<repo>-<n>.md` | Each linked issue with its comments |
 | `threads.md` | Conversation comments, reviews and inline review threads |
 | `conventions.md` | Repository guidance files read from the base branch |
 | `files.txt` | Changed files grouped by class, with line counts |

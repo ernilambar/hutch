@@ -74,13 +74,13 @@ func prepare(ctx context.Context, opts Options, arg string, stderr io.Writer) (p
 	}
 
 	refs, err := gitx.FetchOrRefresh(ctx, opts.Runner, clone.Path, clone.Remote, pr.Number,
-		meta.BaseRefName, meta.HeadRefOid, func() (string, error) {
+		meta.BaseRefName, meta.HeadRefOid, func() (string, string, error) {
 			refreshed, err := client.PullRequest(ctx, pr.Number)
 			if err != nil {
-				return "", err
+				return "", "", err
 			}
 			meta = refreshed
-			return refreshed.HeadRefOid, nil
+			return refreshed.BaseRefName, refreshed.HeadRefOid, nil
 		})
 	if err != nil {
 		if errors.Is(err, gitx.ErrHeadMissing) {
@@ -125,9 +125,11 @@ func prepare(ctx context.Context, opts Options, arg string, stderr io.Writer) (p
 	size := bundle.Measure(files)
 	var diff []byte
 	if size.FullDiff {
-		diff, err = gitx.Patch(ctx, opts.Runner, clone.Path, refs.Base, refs.Head)
-		if err != nil {
-			return prepared{}, err
+		if diffPaths := bundle.DiffPaths(files); len(diffPaths) > 0 {
+			diff, err = gitx.Patch(ctx, opts.Runner, clone.Path, refs.Base, refs.Head, diffPaths...)
+			if err != nil {
+				return prepared{}, err
+			}
 		}
 	}
 	var manifests []byte

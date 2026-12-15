@@ -6,6 +6,13 @@
 - Fixed: Parse renamed and non-ASCII paths with `git diff --numstat -z` and ignore user diff color and prefix config
 - Fixed: Recognize partial-clone lines from `git remote -v`
 - Fixed: Classify `.github/workflows` files before git attributes and read attributes from the base branch
+- Fixed: Scope GraphQL mutation checks to the query document
+- Fixed: Exclude lockfiles, generated, and vendored files from `diff.patch`
+- Fixed: Report `gh pr checks` errors instead of an empty CI result
+- Fixed: Qualify linked issue bundle filenames with owner and repo
+- Fixed: Stop `git fetch` from writing `FETCH_HEAD`, tags, or remote-tracking refs
+- Fixed: Use the refreshed base branch when retrying a missing head commit
+- Fixed: Count cancelled required checks as failing and avoid `path:0` for outdated threads
 
 ## 0.1.0 - 2026-12-10
 - Added: Project skeleton with help, version, exit codes, and the lint and test harness.
