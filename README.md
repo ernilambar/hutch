@@ -23,7 +23,9 @@ remote-tracking refs, or recurse into submodules.
 
 Download the executable for your platform from
 [GitHub Releases](https://github.com/ernilambar/hutch/releases), make it
-executable, and put it on your `PATH`. Then check the setup:
+executable, and put it on your `PATH`. Create a config file with at least one
+`roots` entry or `[repos]` mapping (see [Configuration](#configuration)), then
+check the setup:
 
 ```bash
 hutch doctor
@@ -44,6 +46,9 @@ make lint       # gofmt, go vet, golangci-lint, repository lint gates
 ```
 
 ## Quick start
+
+Configure at least one `roots` folder or `[repos]` mapping first; see
+[Configuration](#configuration).
 
 ```bash
 # build the bundle and print the paste-ready prompt
@@ -85,6 +90,12 @@ The config file lives at:
 Bundles, temporary files and the extracted skill live under
 `${XDG_DATA_HOME:-~/.local/share}/hutch`, or `$HUTCH_HOME/data`.
 
+The config file is optional, but `hutch <ref>` needs a way to find local
+clones. Without a config file, no roots or repository mappings are configured,
+so `hutch doctor` fails and `hutch <ref>` exits with code 4, printing the config
+file path to edit. Add at least one `roots` entry or one `[repos]` mapping
+before building bundles.
+
 The file is TOML; paths expand a leading `~`:
 
 ```toml
@@ -112,13 +123,15 @@ configured root; the error names the config file to edit.
 - `gh` and `git` are installed and meet the minimum versions.
 - `gh` is authenticated.
 - The config file parses. A missing file is fine; unknown keys are warnings.
+- At least one root or `[repos]` mapping is configured. Without either,
+  `hutch <ref>` cannot find a clone, so the check fails.
 - The data directory is writable.
 - Every configured root is readable or reported as a warning.
 - Every `[repos]` mapping is a clone with a matching remote.
 - The bundled skill is extracted under the data directory.
 
-The data directory and the skill are created when missing, so a fresh install
-becomes ready. Any failed check makes the command exit 2.
+The data directory and the skill are created when missing. Any failed check
+makes the command exit 2.
 
 ## Bundle
 
@@ -177,21 +190,11 @@ with the review in an editor:
 code "$(hutch --bundle-dir <ref>)"
 ```
 
-### Claude
-
-- Paste the block into Claude Code.
-- To avoid a permission prompt for bundle rebuilds, allow
-  `Bash(hutch --build-dir:*)` in your Claude settings. The rule matches only the
-  flag-first order (`hutch --build-dir <ref>`).
-- If Claude runs in a sandbox, it needs read access to the clone and write
-  access to the bundle directory (outside the repository) to save
-  `review.md`.
-
-### pi and other agents
-
-Use the same block. No launcher or extra configuration is required; the agent
-only needs the bundle path, the skill path, and a shell where it can run git
-against `clone_path`.
+Paste the block into any agent that can read files and run commands. No launcher
+or extra configuration is required; the agent only needs the bundle path, the
+skill path, and a shell where it can run git against `clone_path`. If the agent
+runs in a sandbox, it needs read access to the clone and write access to the
+bundle directory (outside the repository) to save `review.md`.
 
 ## Exit codes
 

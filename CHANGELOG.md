@@ -13,3 +13,5 @@
 - Added: Keep the newest five bundles per pull request and prune old bundles and refs.
 - Added: Embedded review skill and the paste-ready prompt printed by the root command.
 - Added: README and 0.1.0 notes for install, config, `owner/repo#N` refs, bundle layout, agent usage, and exit codes.
+- Changed: Documentation explains required clone configuration and is agent-neutral.
+- Changed: Doctor fails when no clone roots or `[repos]` mappings are configured.

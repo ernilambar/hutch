@@ -60,6 +60,8 @@ func writeConfig(t *testing.T, home, body string) {
 
 func TestDoctorOK(t *testing.T) {
 	home := t.TempDir()
+	root := t.TempDir()
+	writeConfig(t, home, "roots = [\""+root+"\"]\n")
 	out, errOut, code := runDoctorCLI(t, doctorOptions(home, doctorResponses()))
 	if code != exit.OK {
 		t.Fatalf("code = %d, want 0; stderr: %s", code, errOut)
@@ -71,8 +73,9 @@ func TestDoctorOK(t *testing.T) {
 		"ok    gh 2.50.0\n",
 		"ok    gh authenticated\n",
 		"ok    git 2.40.0\n",
-		"ok    config " + configPath(home) + " (not found; defaults apply)\n",
+		"ok    config " + configPath(home) + "\n",
 		"ok    data " + filepath.Join(home, ".local", "share", app.DirName) + "\n",
+		"ok    root " + root + "\n",
 		"ok    repos none mapped\n",
 		"ok    skill " + filepath.Join(home, ".local", "share", app.DirName, "skill", app.SkillName) + "\n",
 	} {
@@ -107,7 +110,8 @@ func TestDoctorRoots(t *testing.T) {
 
 func TestDoctorWarnings(t *testing.T) {
 	home := t.TempDir()
-	writeConfig(t, home, "extra = true\n")
+	root := t.TempDir()
+	writeConfig(t, home, "extra = true\nroots = [\""+root+"\"]\n")
 	out, errOut, code := runDoctorCLI(t, doctorOptions(home, doctorResponses()))
 	if code != exit.OK {
 		t.Fatalf("code = %d, want 0; stderr: %s", code, errOut)
@@ -164,6 +168,11 @@ func TestDoctorFailures(t *testing.T) {
 			failed: "1 check failed",
 		},
 		{
+			name:   "no clone config",
+			want:   []string{"fail  config no clone roots or [repos] mappings"},
+			failed: "1 check failed",
+		},
+		{
 			name:   "malformed config",
 			config: "roots = [\n",
 			want:   []string{"fail  config "},
@@ -184,6 +193,8 @@ func TestDoctorFailures(t *testing.T) {
 			}
 			if tt.config != "" {
 				writeConfig(t, home, tt.config)
+			} else if tt.name != "no clone config" {
+				writeConfig(t, home, "roots = [\""+t.TempDir()+"\"]\n")
 			}
 			responses := doctorResponses()
 			for key, result := range tt.responses {

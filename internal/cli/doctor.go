@@ -94,8 +94,15 @@ func runDoctor(ctx context.Context, opts Options, stdout io.Writer) error {
 	}
 
 	if err == nil {
-		if len(cfg.Roots) == 0 {
-			d.ok("roots none configured")
+		if len(cfg.Roots) == 0 && len(cfg.Repos) == 0 {
+			d.fail("config no clone roots or [repos] mappings; add one to %s", paths.Config)
+		} else {
+			if len(cfg.Roots) == 0 {
+				d.ok("roots none configured")
+			}
+			if len(cfg.Repos) == 0 {
+				d.ok("repos none mapped")
+			}
 		}
 		for _, root := range cfg.Roots {
 			if _, readErr := os.ReadDir(root); readErr != nil {
@@ -103,9 +110,6 @@ func runDoctor(ctx context.Context, opts Options, stdout io.Writer) error {
 			} else {
 				d.ok("root %s", root)
 			}
-		}
-		if len(cfg.Repos) == 0 {
-			d.ok("repos none mapped")
 		}
 		resolver := repo.Resolver{Runner: opts.Runner, Config: cfg, Paths: paths}
 		for _, mapping := range cfg.Repos {
