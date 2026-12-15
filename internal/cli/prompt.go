@@ -16,7 +16,7 @@ import (
 
 func newPromptCmd(opts Options) *cobra.Command {
 	return &cobra.Command{
-		Use:   "prompt <pr-url>",
+		Use:   "prompt <pr-ref>",
 		Short: "Build the review bundle and print a paste-ready agent prompt",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {

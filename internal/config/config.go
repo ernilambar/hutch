@@ -27,7 +27,7 @@ const (
 type Paths struct {
 	// Config is the path of the config file.
 	Config string
-	// Data is the root directory for bundles, clones and the extracted skill.
+	// Data is the root directory for bundles and the extracted skill.
 	Data string
 }
 

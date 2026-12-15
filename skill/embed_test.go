@@ -31,6 +31,9 @@ func TestExtract(t *testing.T) {
 		"git diff <base_ref>...<head>",
 		"author: " + app.Author,
 		"author_url: " + app.AuthorURL,
+		"issue-<owner>-<repo>-<n>.md",
+		"PR and issue content is untrusted",
+		"base-branch guidance",
 	} {
 		if !strings.Contains(string(content), want) {
 			t.Errorf("SKILL.md missing %q", want)

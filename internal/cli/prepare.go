@@ -31,7 +31,7 @@ type prepared struct {
 
 func newPrepareCmd(opts Options) *cobra.Command {
 	return &cobra.Command{
-		Use:   "prepare <pr-url>",
+		Use:   "prepare <pr-ref>",
 		Short: "Build the review bundle and print its path",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {

@@ -67,7 +67,7 @@ func ParsePR(s string) (PR, error) {
 	if m := shortRE.FindStringSubmatch(s); m != nil {
 		return newPR(m[1], m[2], m[3], s)
 	}
-	return PR{}, fmt.Errorf("invalid ref %q: want a GitHub pull request URL", s)
+	return PR{}, fmt.Errorf("invalid ref %q: want a GitHub pull request URL or owner/repo#N", s)
 }
 
 func newPR(owner, repo, number, raw string) (PR, error) {

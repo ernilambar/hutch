@@ -4,8 +4,8 @@
 
 This repository contains a Go command line tool that turns a GitHub pull
 request into a local review bundle and a paste-ready prompt for an AI coding
-agent. It shells out only to `gh` and `git`; the single dependency is
-`spf13/cobra`.
+agent. It shells out only to `gh` and `git`; its dependencies are
+`spf13/cobra` and `BurntSushi/toml`.
 
 ## Setup
 

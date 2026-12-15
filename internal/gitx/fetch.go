@@ -29,9 +29,9 @@ type Refs struct {
 
 // Fetch fetches the base branch and the pull request head into dedicated refs
 // and verifies that headOID is present. It writes only objects and the
-// explicit fetch refs: it does not move HEAD, write FETCH_HEAD, follow tags,
-// recurse into submodules, update remote-tracking refs, or touch the working
-// tree.
+// explicitly named private refs: it does not move HEAD, write FETCH_HEAD,
+// follow tags, recurse into submodules, update remote-tracking refs, or touch
+// the working tree.
 func Fetch(ctx context.Context, runner run.Runner, dir, remote string, number int, base, headOID string) (Refs, error) {
 	baseRef := app.RefNamespace + "base/" + base
 	headRef := app.RefNamespace + "pr/" + strconv.Itoa(number) + "/" + oidKey(headOID)

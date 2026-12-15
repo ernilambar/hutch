@@ -1,6 +1,9 @@
 package ref
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseRepository(t *testing.T) {
 	tests := []struct {
@@ -102,6 +105,18 @@ func TestParsePR(t *testing.T) {
 		}
 		if err == nil {
 			t.Errorf("ParsePR(%q) = %+v, want error", tt.in, got)
+		}
+	}
+}
+
+func TestParsePRErrorMentionsForms(t *testing.T) {
+	_, err := ParsePR("nope")
+	if err == nil {
+		t.Fatal("ParsePR(nope) = nil, want error")
+	}
+	for _, want := range []string{"pull request URL", "owner/repo#N"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("ParsePR error = %q, want it to contain %q", err, want)
 		}
 	}
 }

@@ -65,8 +65,8 @@ The maintainer's private notes: the executive summary plus every finding.
 - **Linked Issues**: `#number` — title, ... (or "None found")
 - **Base Branch**: base name
 - **Mergeable**: clean / conflicts / behind / blocked / unstable / unknown
-- **CI**: passing / N required failing / N optional failing / pending / none
-  configured
+- **CI**: copy the `CI` line from `summary.md` (`0 required failing, 0 optional
+  failing, 0 pending`, or `none configured`)
 - **Local Tests**: not run (not performed by this flow)
 - **Existing Reviews**: who approved or requested changes, or "None"
 - **Coverage**: full diff / N of M files reviewed (list skipped paths)

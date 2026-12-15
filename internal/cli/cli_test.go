@@ -75,13 +75,10 @@ func TestHelp(t *testing.T) {
 
 func TestRootHelpContent(t *testing.T) {
 	out, _, _ := runCLI(t, "--help")
-	for _, want := range []string{"Pull request URL:", "/pull/<N>", "Exit codes:", "prepare", "prompt", "doctor"} {
+	for _, want := range []string{"Pull request reference:", "/pull/<N>", "<owner>/<repo>#<N>", "Exit codes:", "prepare", "prompt", "doctor"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("root help missing %q", want)
 		}
-	}
-	if strings.Contains(out, "<owner>/<repo>#<N>") {
-		t.Error("root help should not advertise the short ref form")
 	}
 	if strings.Contains(out, "completion") {
 		t.Error("completion command should be disabled")

@@ -7,6 +7,7 @@
 - Changed: Record `base_ref`, `base_oid`, and `merge_base` in `meta.json`; use them in the review skill
 - Changed: Key bundle directories and pull request refs with 12-character commits
 - Changed: Cancel commands on interrupts and render skill author placeholders
+- Changed: Document `owner/repo#N` references and accurate fetch, size, and untrusted-content details
 - Fixed: Parse renamed and non-ASCII paths with `git diff --numstat -z` and ignore user diff color and prefix config
 - Fixed: Recognize partial-clone lines from `git remote -v`
 - Fixed: Classify `.github/workflows` files before git attributes and read attributes from the base branch
@@ -26,12 +27,13 @@
 - Fixed: Follow symlinked clones, warn about unreadable roots, and check roots in `doctor`
 - Fixed: Tighten docs, composite action, lockfile, and manifest classification
 - Fixed: Note when the pull request head moves while checks are being read
+- Fixed: Mark `conventions.md` as base-branch guidance without the PR-author note
 
 ## 0.1.0 - 2026-12-10
 - Added: Project skeleton with help, version, exit codes, and the lint and test harness.
 - Added: Config paths and TOML parser for `roots` and `[repos]`, plus strict PR, issue, and repository refs.
 - Added: Allowlisted runner for gh and git, GET-only `api`, timeouts, and a fake runner for tests.
-- Added: Clone resolution from `repo` mappings or `root` scanning, with preflight version and auth checks.
+- Added: Clone resolution from `repos` mappings or `roots` scanning, with preflight version and auth checks.
 - Added: Pull request collection: metadata gate, CI, issues, threads, refs, changed files, conventions.
 - Added: Atomic review bundles with classification, size threshold, kept `review.md`, `latest`, working `prepare`.
 - Added: Embedded review skill and `prompt`, which prints the terminal and agent blocks.

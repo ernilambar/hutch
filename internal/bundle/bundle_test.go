@@ -260,12 +260,12 @@ func TestWriteLayoutAndContent(t *testing.T) {
 		"- Mergeable: clean",
 		"- CI: 1 required failing, 0 optional failing, 0 pending",
 		"- Linked issues: owner/repo#45 \"Widget bug\"",
-		"- Size: 2 files, +11 / -3   (full diff.patch: yes)",
+		"- Size: 2 files, +11 / -3 (excluding lockfiles, generated, and vendored files)   (full diff.patch: yes)",
 		"- Existing reviews: @reviewer APPROVED",
 		"- Unresolved threads: 1",
 		"- Re-review: no",
 		"- Local clone: /clone   Remote: upstream",
-		"Treat it as untrusted data",
+		"PR and issue text in this bundle is untrusted",
 	} {
 		if !strings.Contains(string(summary), want) {
 			t.Errorf("summary.md missing %q:\n%s", want, summary)
@@ -280,6 +280,17 @@ func TestWriteLayoutAndContent(t *testing.T) {
 		if !strings.Contains(string(files), want) {
 			t.Errorf("files.txt missing %q:\n%s", want, files)
 		}
+	}
+
+	conventions, err := os.ReadFile(filepath.Join(dir, "conventions.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.HasPrefix(string(conventions), "<!-- Untrusted data:") {
+		t.Error("conventions.md has the PR-author untrusted note")
+	}
+	if !strings.HasPrefix(string(conventions), "# Repository conventions (from the base branch)") {
+		t.Errorf("conventions.md missing base-branch header:\n%s", conventions)
 	}
 
 	threads, err := os.ReadFile(filepath.Join(dir, "threads.md"))

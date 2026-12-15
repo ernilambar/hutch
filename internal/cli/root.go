@@ -9,14 +9,15 @@ import (
 
 func newRootCmd(version string, opts Options) *cobra.Command {
 	root := &cobra.Command{
-		Use:   app.Name + " <pr-url>",
+		Use:   app.Name + " <pr-ref>",
 		Short: "Prepare a GitHub pull request for AI-assisted review",
 		Long: `Prepare a GitHub pull request for AI-assisted review.
 
-With a pull request URL, runs "` + app.Name + ` prompt <pr-url>". With no arguments, prints this help.
+With a pull request reference, runs "` + app.Name + ` prompt <ref>". With no arguments, prints this help.
 
-Pull request URL:
+Pull request reference:
   https://github.com/<owner>/<repo>/pull/<N>
+  <owner>/<repo>#<N>
 
 Exit codes:
   0  success

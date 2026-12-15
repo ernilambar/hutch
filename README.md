@@ -15,9 +15,10 @@ judgment.
 - Go 1.27 or newer to build from source.
 
 Hutch never writes to the pull request, its issues, or your working tree.
-`git fetch` writes only objects and explicit private refs; it disables
-`FETCH_HEAD` updates, tag following, remote-tracking updates, and submodule
-recursion.
+Repository writes are limited to `git fetch` writing objects and explicit
+`refs/hutch/...` refs, plus deleting stale `refs/hutch/...` refs when old
+bundles are pruned. Fetch does not write `FETCH_HEAD`, follow tags, update
+remote-tracking refs, or recurse into submodules.
 
 ## Install
 
@@ -27,7 +28,8 @@ make install
 
 This installs the binary with `go install ./cmd/hutch` and symlinks
 `~/.claude/skills/hutch-review` at the bundled skill. The skill directory is
-created on the first `hutch prompt` run, so the symlink dangles until then.
+created by `hutch doctor` or the first `hutch prompt` run, so the symlink
+dangles until then.
 
 To build without installing:
 
@@ -43,10 +45,13 @@ make lint       # gofmt, go vet, golangci-lint, repository lint gates
 # build the bundle; prints its path
 hutch prepare https://github.com/owner/repo/pull/123
 
+# the short reference form also works
+hutch prepare owner/repo#123
+
 # build the bundle and print the paste-ready prompt
 hutch prompt https://github.com/owner/repo/pull/123
 
-# the URL alone runs prompt
+# the reference alone runs prompt
 hutch https://github.com/owner/repo/pull/123
 
 # check the local setup
@@ -55,15 +60,16 @@ hutch doctor
 
 Run it from any directory; there is no need to `cd` into the clone.
 
-## Pull request URL
+## Pull request reference
 
 ```
 https://github.com/<owner>/<repo>/pull/<N>
+owner/repo#<N>
 ```
 
-Paste the URL straight from the browser. Anything after the number (`/files`,
-`/commits`, `?query`, `#fragment`) is ignored, and owner and repository names
-are lowercased.
+Paste the URL straight from the browser, or use the short `owner/repo#<N>`
+form. Anything after a URL path number (`/files`, `/commits`, `?query`,
+`#fragment`) is ignored, and owner and repository names are lowercased.
 
 ## Configuration
 
@@ -118,13 +124,13 @@ becomes ready. Any failed check makes the command exit 2.
 
 | File | Contents |
 | --- | --- |
-| `summary.md` | One-screen overview: state, author, base/head, mergeability, CI, linked issues, size, reviews, unresolved threads, clone and remote |
-| `meta.json` | Machine-readable state, draft, head, base, remote, clone path, timestamps |
+| `summary.md` | One-screen overview: state, author, base/head, mergeability, CI, linked issues, size (excluding lockfiles, generated, and vendored files), reviews, re-review, unresolved threads, clone and remote |
+| `meta.json` | Machine-readable state, draft, head, base, `base_ref`, `base_oid`, `merge_base`, remote, clone path, re-review fields, timestamps |
 | `pr.md` | Title, body, author, labels, mergeability, existing reviews |
 | `ci.md` | Required and all check results |
 | `issue-<owner>-<repo>-<n>.md` | Each linked issue with its comments |
 | `threads.md` | Conversation comments, reviews and inline review threads |
-| `conventions.md` | Repository guidance files read from the base branch |
+| `conventions.md` | Repository guidance files read from the base branch (maintainer-controlled, not PR-author text) |
 | `files.txt` | Changed files grouped by class, with line counts |
 | `diff.patch` | Full diff for small pull requests |
 | `manifests.patch` | Dependency manifest diffs, always |
@@ -136,8 +142,13 @@ commit). An existing `review.md` in the same head directory is carried over,
 and the old bundle stays intact if the build fails. The newest five bundles
 per pull request are kept; older bundles and their refs are pruned.
 
-All fetched text is untrusted. It is only ever written to files, never passed
-to a shell, and every file that contains it says so at the top.
+PR and issue text is untrusted: it is only ever written to files, never passed
+to a shell. Markdown and text files carrying it (`pr.md`, `ci.md`,
+`summary.md`, `threads.md`, issue files, `files.txt`) start with an
+untrusted-data note. `diff.patch`, `manifests.patch`, `inter-diff.patch`, and
+`meta.json` contain untrusted PR text without that header and are covered by
+the skill's untrusted-data rule. `conventions.md` is read from the base branch
+rather than the pull request.
 
 ## Agent usage
 
