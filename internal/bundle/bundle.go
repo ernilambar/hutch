@@ -99,10 +99,15 @@ func Write(in Input) (string, error) {
 	return target, nil
 }
 
+// PRDir returns the pull request directory that holds head bundles and the
+// latest symlink.
+func PRDir(dataRoot, owner, repo string, number int) string {
+	return filepath.Join(dataRoot, "reviews", owner, repo, "pr-"+strconv.Itoa(number))
+}
+
 // bundlePath returns the bundle directory for a head commit.
 func bundlePath(dataRoot, owner, repo string, number int, headOID string) string {
-	return filepath.Join(dataRoot, "reviews", owner, repo,
-		"pr-"+strconv.Itoa(number), oidKey(headOID))
+	return filepath.Join(PRDir(dataRoot, owner, repo, number), oidKey(headOID))
 }
 
 // shortOID returns the first seven characters of a commit id for display.
@@ -142,7 +147,7 @@ type headDir struct {
 // FindPreviousReview returns the newest sibling bundle with a review.md for a
 // different head. The returned review path is relative to the current bundle.
 func FindPreviousReview(dataRoot, owner, repo string, number int, currentHeadOID string) (head, reviewPath string, ok bool, err error) {
-	prDir := filepath.Join(dataRoot, "reviews", owner, repo, "pr-"+strconv.Itoa(number))
+	prDir := PRDir(dataRoot, owner, repo, number)
 	entries, err := os.ReadDir(prDir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", "", false, nil
@@ -192,7 +197,7 @@ func Prune(dataRoot, owner, repo string, number int, currentHeadOID string, now 
 	if now.IsZero() {
 		now = time.Now()
 	}
-	prDir := filepath.Join(dataRoot, "reviews", owner, repo, "pr-"+strconv.Itoa(number))
+	prDir := PRDir(dataRoot, owner, repo, number)
 	entries, err := os.ReadDir(prDir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil

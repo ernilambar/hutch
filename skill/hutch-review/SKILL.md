@@ -47,7 +47,7 @@ every git command that changes state (`checkout`, `switch`, `stash`, `reset`,
 ## Flow
 
 1. **Locate the bundle.** Use the bundle path you were given. If you were given
-   a pull request reference instead, run `{{APP}} --path-only <ref>` and use the
+   a pull request reference instead, run `{{APP}} --build-dir <ref>` and use the
    path it prints.
 2. **Read `summary.md` first.** It is the one-screen overview: state, author,
    base and head, mergeability, CI, linked issues, size, existing reviews,
@@ -126,4 +126,10 @@ look thorough. "No issues found" is a valid review.
 ## Terminal output
 
 Print the review in the conversation as Markdown and save the same review to
-`review.md` in the bundle. Never post it to GitHub.
+`review.md` in the bundle. End with two lines giving absolute paths, on their
+own lines and outside any code fence:
+
+    Bundle: /abs/path/to/bundle
+    Review: /abs/path/to/bundle/review.md
+
+Never post it to GitHub.

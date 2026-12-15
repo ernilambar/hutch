@@ -29,7 +29,7 @@ make install
 This installs the binary with `go install ./cmd/hutch` and symlinks
 `~/.claude/skills/hutch-review` at the bundled skill. The skill directory is
 created by `hutch doctor` or the first `hutch <ref>` run without
-`--path-only`, so the symlink dangles until then.
+`--build-dir`, so the symlink dangles until then.
 
 To build without installing:
 
@@ -48,8 +48,11 @@ hutch https://github.com/owner/repo/pull/123
 # the short reference form also works
 hutch owner/repo#123
 
-# build the bundle and print only its path
-hutch --path-only <ref>
+# build the bundle and print only its folder
+hutch --build-dir <ref>
+
+# print the existing bundle folder without rebuilding, to open in an editor
+hutch --bundle-dir <ref>
 
 # check the local setup
 hutch doctor
@@ -117,7 +120,8 @@ becomes ready. Any failed check makes the command exit 2.
 
 Each run writes one bundle per head commit under
 `<data>/reviews/<owner>/<repo>/pr-<N>/<sha12>/` and points
-`pr-<N>/latest` at it:
+`pr-<N>/latest` at it. `--bundle-dir` prints the folder `latest` points at
+without rebuilding:
 
 | File | Contents |
 | --- | --- |
@@ -161,12 +165,20 @@ The clone path is not printed; the skill reads `clone_path` from `meta.json`.
 Nothing is launched; the prompt works with any agent that can read files and
 run commands.
 
+The agent ends its output with `Bundle:` and `Review:` paths, so the review and
+the bundle can be opened straight from the conversation. To open the bundle
+with the review in an editor:
+
+```bash
+code "$(hutch --bundle-dir <ref>)"
+```
+
 ### Claude
 
 - Paste the block into Claude Code.
 - To avoid a permission prompt for bundle rebuilds, allow
-  `Bash(hutch --path-only:*)` in your Claude settings. The rule matches only the
-  flag-first order (`hutch --path-only <ref>`).
+  `Bash(hutch --build-dir:*)` in your Claude settings. The rule matches only the
+  flag-first order (`hutch --build-dir <ref>`).
 - If Claude runs in a sandbox, it needs read access to the clone and write
   access to the bundle directory (outside the repository) to save
   `review.md`.
@@ -188,7 +200,8 @@ against `clone_path`.
 | 4 | No local clone found for the repository |
 | 5 | Unexpected `gh`, `git`, or filesystem failure |
 
-Human messages go to stderr; `--path-only` prints only the bundle path on stdout.
+Human messages go to stderr; `--build-dir` and `--bundle-dir` print only the
+bundle folder on stdout.
 
 ## License
 

@@ -71,7 +71,7 @@ func TestHelp(t *testing.T) {
 
 func TestRootHelpContent(t *testing.T) {
 	out, _, _ := runCLI(t, "--help")
-	for _, want := range []string{"Pull request reference:", "/pull/<N>", "<owner>/<repo>#<N>", "Exit codes:", "--path-only", "doctor"} {
+	for _, want := range []string{"Pull request reference:", "/pull/<N>", "<owner>/<repo>#<N>", "Exit codes:", "--build-dir", "--bundle-dir", "doctor"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("root help missing %q", want)
 		}
@@ -98,7 +98,7 @@ func TestConfigParseErrorHasNoHint(t *testing.T) {
 		Now: func() time.Time { return time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC) },
 	}
 	var stdout, stderr bytes.Buffer
-	err := Run(context.Background(), testVersion, []string{"--path-only", "owner/repo#1"}, &stdout, &stderr, opts)
+	err := Run(context.Background(), testVersion, []string{"--build-dir", "owner/repo#1"}, &stdout, &stderr, opts)
 	if exit.Code(err) != exit.Usage {
 		t.Fatalf("code = %d, want %d (error %v)", exit.Code(err), exit.Usage, err)
 	}
@@ -122,25 +122,32 @@ func TestVersion(t *testing.T) {
 
 func TestErrors(t *testing.T) {
 	tests := []struct {
-		name string
-		args []string
-		code int
-		want string
+		name   string
+		args   []string
+		code   int
+		want   string
+		noHint bool
 	}{
-		{"unknown flag", []string{"--nope"}, exit.Usage, "unknown flag"},
-		{"unknown subcommand flag", []string{"doctor", "--nope"}, exit.Usage, "unknown flag"},
-		{"path flag on doctor", []string{"doctor", "--path-only"}, exit.Usage, "unknown flag"},
-		{"no -v shorthand", []string{"-v"}, exit.Usage, "unknown shorthand"},
-		{"typo subcommand", []string{"prepar"}, exit.Usage, "invalid ref"},
-		{"completion disabled", []string{"completion"}, exit.Usage, "invalid ref"},
-		{"too many args", []string{"a#1", "b#2"}, exit.Usage, "accepts at most 1 arg"},
-		{"removed verb with ref", []string{"prepare", "owner/repo#1"}, exit.Usage, "accepts at most 1 arg"},
-		{"removed verb alone", []string{"prompt"}, exit.Usage, "invalid ref"},
-		{"path without ref", []string{"--path-only"}, exit.Usage, "requires a pull request reference"},
-		{"invalid ref", []string{"nope"}, exit.Usage, "invalid ref"},
-		{"path invalid ref", []string{"--path-only", "nope"}, exit.Usage, "invalid ref"},
-		{"root without clone", []string{"owner/repo#1"}, exit.NoClone, "no local clone found"},
-		{"path without clone", []string{"--path-only", "https://github.com/o/r/pull/1"}, exit.NoClone, "no local clone found"},
+		{"unknown flag", []string{"--nope"}, exit.Usage, "unknown flag", false},
+		{"unknown subcommand flag", []string{"doctor", "--nope"}, exit.Usage, "unknown flag", false},
+		{"build-dir flag on doctor", []string{"doctor", "--build-dir"}, exit.Usage, "unknown flag", false},
+		{"bundle-dir flag on doctor", []string{"doctor", "--bundle-dir"}, exit.Usage, "unknown flag", false},
+		{"path-only removed", []string{"--path-only"}, exit.Usage, "unknown flag", false},
+		{"no -v shorthand", []string{"-v"}, exit.Usage, "unknown shorthand", false},
+		{"typo subcommand", []string{"prepar"}, exit.Usage, "invalid ref", false},
+		{"completion disabled", []string{"completion"}, exit.Usage, "invalid ref", false},
+		{"too many args", []string{"a#1", "b#2"}, exit.Usage, "accepts at most 1 arg", false},
+		{"removed verb with ref", []string{"prepare", "owner/repo#1"}, exit.Usage, "accepts at most 1 arg", false},
+		{"removed verb alone", []string{"prompt"}, exit.Usage, "invalid ref", false},
+		{"build-dir without ref", []string{"--build-dir"}, exit.Usage, "requires a pull request reference", false},
+		{"bundle-dir without ref", []string{"--bundle-dir"}, exit.Usage, "requires a pull request reference", false},
+		{"invalid ref", []string{"nope"}, exit.Usage, "invalid ref", false},
+		{"build-dir invalid ref", []string{"--build-dir", "nope"}, exit.Usage, "invalid ref", false},
+		{"bundle-dir invalid ref", []string{"--bundle-dir", "nope"}, exit.Usage, "invalid ref", false},
+		{"bundle-dir with build-dir", []string{"--bundle-dir", "--build-dir", "owner/repo#1"}, exit.Usage, "none of the others can be", false},
+		{"root without clone", []string{"owner/repo#1"}, exit.NoClone, "no local clone found", false},
+		{"build-dir without clone", []string{"--build-dir", "https://github.com/o/r/pull/1"}, exit.NoClone, "no local clone found", false},
+		{"bundle-dir without bundle", []string{"--bundle-dir", "owner/repo#1"}, exit.Usage, "no bundle for owner/repo#1", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -157,8 +164,11 @@ func TestErrors(t *testing.T) {
 			if n := strings.Count(errOut, app.Name+": "); n != 1 {
 				t.Errorf("error printed %d times: %q", n, errOut)
 			}
-			if tt.code == exit.Usage && !strings.Contains(errOut, "see '"+app.Name+" --help'") {
+			if tt.code == exit.Usage && !tt.noHint && !strings.Contains(errOut, "see '"+app.Name+" --help'") {
 				t.Errorf("stderr missing help hint: %q", errOut)
+			}
+			if tt.noHint && strings.Contains(errOut, "see '"+app.Name+" --help'") {
+				t.Errorf("stderr has unexpected help hint: %q", errOut)
 			}
 		})
 	}

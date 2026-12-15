@@ -1,6 +1,7 @@
 # Changelog
 
-## 0.1.0 - 2026-12-10
+## X.X.X - YYYY-MM-DD
+- Added: The `--bundle-dir` flag prints the existing bundle folder without rebuilding.
 - Added: Project skeleton with help, version, exit codes, and the lint and test harness.
 - Added: Config paths and a TOML parser for `roots` and `[repos]`, plus strict pull request and issue refs.
 - Added: Allowlisted `gh` and `git` runner with GET-only `api`, timeouts, and a fake runner for tests.

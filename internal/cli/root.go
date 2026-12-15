@@ -16,7 +16,8 @@ func newRootCmd(version string, opts Options) *cobra.Command {
 		Long: `Prepare a GitHub pull request for AI-assisted review.
 
 With a pull request reference, builds the bundle and prints the paste-ready agent prompt.
-With --path-only, builds the bundle and prints only its path.
+With --build-dir, builds the bundle and prints only its folder.
+With --bundle-dir, prints the existing bundle folder without rebuilding.
 With no arguments, prints this help.
 
 Pull request reference:
@@ -35,17 +36,27 @@ Exit codes:
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			pathOnly, err := cmd.Flags().GetBool("path-only")
+			buildDir, err := cmd.Flags().GetBool("build-dir")
 			if err != nil {
 				return err
 			}
-			if pathOnly && len(args) == 0 {
-				return exit.Errorf(exit.Usage, "--path-only requires a pull request reference")
+			bundleDir, err := cmd.Flags().GetBool("bundle-dir")
+			if err != nil {
+				return err
 			}
 			if len(args) == 0 {
+				if buildDir {
+					return exit.Errorf(exit.Usage, "--build-dir requires a pull request reference")
+				}
+				if bundleDir {
+					return exit.Errorf(exit.Usage, "--bundle-dir requires a pull request reference")
+				}
 				return cmd.Help()
 			}
-			if pathOnly {
+			if bundleDir {
+				return runBundleDir(opts, args[0], cmd.OutOrStdout())
+			}
+			if buildDir {
 				result, err := prepare(cmd.Context(), opts, args[0], cmd.ErrOrStderr())
 				if err != nil {
 					return err
@@ -60,7 +71,9 @@ Exit codes:
 	root.CompletionOptions.DisableDefaultCmd = true
 	// Defined here so cobra does not add a -v shorthand.
 	root.Flags().Bool("version", false, "print version")
-	root.Flags().Bool("path-only", false, "build the bundle and print only its path")
+	root.Flags().Bool("build-dir", false, "build the bundle and print its folder")
+	root.Flags().Bool("bundle-dir", false, "print the existing bundle folder without rebuilding")
+	root.MarkFlagsMutuallyExclusive("build-dir", "bundle-dir")
 	root.SetVersionTemplate(app.Name + " {{.Version}}\n")
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return exit.Wrap(exit.Usage, err)
