@@ -17,9 +17,6 @@ go mod download
 make build
 ```
 
-`make install` installs the binary and links the bundled skill into the user's
-agent skills directory. It is optional for development.
-
 ## Commands
 
 ```bash

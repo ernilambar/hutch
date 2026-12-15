@@ -39,6 +39,11 @@ func TestExtract(t *testing.T) {
 			t.Errorf("SKILL.md missing %q", want)
 		}
 	}
+	for _, ref := range []string{"references/analysis-checklist.md", "references/report-templates.md"} {
+		if want := "`" + filepath.Join(dir, ref) + "`"; !strings.Contains(string(content), want) {
+			t.Errorf("SKILL.md missing absolute reference %q", want)
+		}
+	}
 	for _, unwanted := range []string{"git diff <base>...<head>", "git show <base>:", "<HEAD>"} {
 		if strings.Contains(string(content), unwanted) {
 			t.Errorf("SKILL.md still contains %q", unwanted)

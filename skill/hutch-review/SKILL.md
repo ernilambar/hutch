@@ -74,8 +74,8 @@ every git command that changes state (`checkout`, `switch`, `stash`, `reset`,
    changes the signature, return type, or default behavior of, search the tree
    at `<head>`: `git grep -n "<symbol>" <head>`. A caller the change did not
    update is a finding; cite the caller's line.
-7. **Analyze** with `references/analysis-checklist.md`.
-8. **Write the review** using `references/report-templates.md`, then save it as
+7. **Analyze** with `{{SKILL_DIR}}/references/analysis-checklist.md`.
+8. **Write the review** using `{{SKILL_DIR}}/references/report-templates.md`, then save it as
    `review.md` in the bundle. The file holds only the review.
 
 ## Evidence rules

@@ -30,17 +30,20 @@ const hashFile = ".hash"
 // returns that directory. Nothing is rewritten when the installed content
 // already matches; otherwise the new copy replaces the old one atomically.
 func Extract(dataRoot string) (string, error) {
-	files, sum, err := render()
+	dir, err := filepath.Abs(filepath.Join(dataRoot, "skill", app.SkillName))
+	if err != nil {
+		return "", err
+	}
+	files, sum, err := render(dir)
 	if err != nil {
 		return "", err
 	}
 
-	dir := filepath.Join(dataRoot, "skill", app.SkillName)
 	if installedHash(dir) == sum {
 		return dir, nil
 	}
 
-	parent := filepath.Join(dataRoot, "skill")
+	parent := filepath.Dir(dir)
 	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return "", err
 	}
@@ -75,13 +78,15 @@ func Extract(dataRoot string) (string, error) {
 }
 
 // render reads the embedded skill, replaces placeholders and returns the files
-// by relative path with their content hash.
-func render() (map[string][]byte, string, error) {
+// by relative path with their content hash. dir is the absolute install
+// directory, so references resolve regardless of the agent's working directory.
+func render(dir string) (map[string][]byte, string, error) {
 	replacer := strings.NewReplacer(
 		"{{APP}}", app.Name,
 		"{{SKILL}}", app.SkillName,
 		"{{AUTHOR}}", app.Author,
 		"{{AUTHOR_URL}}", app.AuthorURL,
+		"{{SKILL_DIR}}", dir,
 	)
 	files := map[string][]byte{}
 	var names []string
