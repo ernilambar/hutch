@@ -1,6 +1,8 @@
 # Changelog
 
 ## X.X.X - YYYY-MM-DD
+
+## 0.1.1 - 2026-12-16
 - Changed: macOS builds target Apple Silicon only and require macOS 15 or newer.
 
 ## 0.1.0 - 2026-12-16
