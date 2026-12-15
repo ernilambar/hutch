@@ -30,7 +30,10 @@ type scriptedRunner struct {
 	headOID            string
 	numstat            string
 	catFileMissingHead string
-	calls              []string
+	// failDiffFrom makes a diff starting at this commit fail like a missing
+	// object.
+	failDiffFrom string
+	calls        []string
 }
 
 func (s *scriptedRunner) Run(_ context.Context, _, name string, args ...string) (run.Result, error) {
@@ -94,6 +97,9 @@ func (s *scriptedRunner) Run(_ context.Context, _, name string, args ...string) 
 	case name == "git" && args[0] == "diff":
 		if len(args) > 1 && args[1] == "--numstat" {
 			return run.Result{Stdout: []byte(s.numstat)}, nil
+		}
+		if s.failDiffFrom != "" && strings.Contains(joined, s.failDiffFrom+"..") {
+			return run.Result{ExitCode: 128, Stderr: []byte("fatal: bad object " + s.failDiffFrom + "\n")}, nil
 		}
 		return run.Result{Stdout: []byte("diff-args: " + joined + "\n")}, nil
 	}
@@ -423,5 +429,47 @@ func TestPrepareMergedWritesNothing(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(home, "data", "reviews")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("reviews directory exists for a merged pull request")
+	}
+}
+
+func TestPrepareReReviewWithoutPreviousObjects(t *testing.T) {
+	prevHead := strings.Repeat("a", 40)
+	prevKey := prevHead[:12]
+	runner := &scriptedRunner{pr: metadataJSON("OPEN"), failDiffFrom: prevHead}
+	opts, home, _ := prepareOptions(t, runner)
+	prevDir := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", prevKey)
+	if err := os.MkdirAll(prevDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(prevDir, "review.md"), []byte("old review\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(prevDir, "meta.json"), []byte(`{"head":"`+prevHead+`"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	if err := Run(context.Background(), "test", []string{"prepare", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
+	}
+	dir := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", prepareHead[:12])
+	if _, err := os.Stat(filepath.Join(dir, "inter-diff.patch")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("inter-diff.patch exists after a failed diff: %v", err)
+	}
+	meta, err := os.ReadFile(filepath.Join(dir, "meta.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(meta), `"re_review": true`) {
+		t.Errorf("meta.json lost the re-review link:\n%s", meta)
+	}
+	summary, err := os.ReadFile(filepath.Join(dir, "summary.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"- Re-review: yes", "inter-diff.patch not written", "bad object"} {
+		if !strings.Contains(string(summary), want) {
+			t.Errorf("summary.md missing %q:\n%s", want, summary)
+		}
 	}
 }

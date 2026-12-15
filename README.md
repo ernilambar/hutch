@@ -128,7 +128,7 @@ becomes ready. Any failed check makes the command exit 2.
 | `meta.json` | Machine-readable state, draft, head, base, `base_ref`, `base_oid`, `merge_base`, remote, clone path, re-review fields, timestamps |
 | `pr.md` | Title, body, author, labels, mergeability, existing reviews |
 | `ci.md` | Required and all check results |
-| `issue-<owner>-<repo>-<n>.md` | Each linked issue with its comments |
+| `issue-<owner>+<repo>-<n>.md` | Each linked issue with its comments |
 | `threads.md` | Conversation comments, reviews and inline review threads |
 | `conventions.md` | Repository guidance files read from the base branch (maintainer-controlled, not PR-author text) |
 | `files.txt` | Changed files grouped by class, with line counts |

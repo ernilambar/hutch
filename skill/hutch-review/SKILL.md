@@ -61,12 +61,13 @@ every git command that changes state (`checkout`, `switch`, `stash`, `reset`,
    name. Use the fetched base ref (`base_ref`) as `<base_ref>`; never resolve
    the bare branch name in `base`.
 5. **Read the bundle files you need**: `pr.md`, `ci.md`,
-   `issue-<owner>-<repo>-<n>.md`, `threads.md`, `conventions.md`
+   `issue-<owner>+<repo>-<n>.md`, `threads.md`, `conventions.md`
    (base-branch guidance), `files.txt`, `diff.patch`, `manifests.patch`. If
    `diff.patch` is absent the change was large: triage from `files.txt`, then
    use `git diff <base_ref>...<head> -- <path>` per file.
    If `meta.json` says `re_review: true`, read `previous_review` and
-   `inter-diff.patch`, and do not re-raise settled points on unchanged code.
+   `inter-diff.patch` when present (`summary.md` notes when it could not be
+   built), and do not re-raise settled points on unchanged code.
 6. **Blast radius.** For every symbol the pull request renames, removes, or
    changes the signature, return type, or default behavior of, search the tree
    at `<HEAD>`: `git grep -n "<symbol>" <HEAD>`. A caller the change did not

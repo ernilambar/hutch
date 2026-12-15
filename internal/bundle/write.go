@@ -31,7 +31,7 @@ func writeAll(dir string, in Input) error {
 		func() error { return writeFilesList(dir, in.Model.Files) },
 		func() error { return writePatch(dir, "manifests.patch", in.Manifests) },
 		func() error {
-			if in.PreviousHead == "" {
+			if in.PreviousHead == "" || in.NoInterDiff {
 				return nil
 			}
 			return writePatch(dir, "inter-diff.patch", in.InterDiff)
@@ -138,7 +138,7 @@ func writeIssues(dir string, issues []github.Issue) error {
 		if issue.FetchError != "" {
 			continue
 		}
-		name := "issue-" + strings.ToLower(issue.Repository.Owner) + "-" +
+		name := "issue-" + strings.ToLower(issue.Repository.Owner) + "+" +
 			strings.ToLower(issue.Repository.Repo) + "-" + itoa(issue.Number) + ".md"
 		if err := writeMarkdown(dir, name, issueBody(issue)); err != nil {
 			return err

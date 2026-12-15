@@ -41,8 +41,11 @@ type Input struct {
 	PreviousReview string
 	// InterDiff is the diff from PreviousHead to the current head.
 	InterDiff []byte
-	DataRoot  string
-	Now       time.Time
+	// NoInterDiff reports that the inter-diff could not be built, so
+	// inter-diff.patch is not written.
+	NoInterDiff bool
+	DataRoot    string
+	Now         time.Time
 }
 
 // Meta is meta.json.

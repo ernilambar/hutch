@@ -30,6 +30,8 @@
 - Fixed: Mark `conventions.md` as base-branch guidance without the PR-author note
 - Fixed: Reject combined `gh api` short flags, GraphQL mutations in any operation, and abbreviated git pager and output options
 - Fixed: Keep interrupted bundle swap backups and unrelated files when pruning
+- Fixed: Keep re-review bundles when the previous head cannot be diffed, noting the missing `inter-diff.patch`
+- Fixed: Name linked issue files `issue-<owner>+<repo>-<n>.md` so different repositories never collide
 
 ## 0.1.0 - 2026-12-10
 - Added: Project skeleton with help, version, exit codes, and the lint and test harness.

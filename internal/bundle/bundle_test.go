@@ -227,7 +227,7 @@ func TestWriteLayoutAndContent(t *testing.T) {
 	}
 
 	for _, name := range []string{
-		"summary.md", "meta.json", "pr.md", "ci.md", "issue-owner-repo-45.md", "threads.md",
+		"summary.md", "meta.json", "pr.md", "ci.md", "issue-owner+repo-45.md", "threads.md",
 		"conventions.md", "files.txt", "diff.patch", "manifests.patch",
 	} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
@@ -356,6 +356,10 @@ func TestWriteIssuesQualifiedNames(t *testing.T) {
 	in.Model.Issues = []github.Issue{
 		{Repository: ref.Repository{Owner: "o", Repo: "a"}, Number: 5, Title: "Issue A"},
 		{Repository: ref.Repository{Owner: "o", Repo: "b"}, Number: 5, Title: "Issue B"},
+		// These two collided under the old owner-repo-number scheme.
+		{Repository: ref.Repository{Owner: "o", Repo: "a-b"}, Number: 5, Title: "Issue AB"},
+		{Repository: ref.Repository{Owner: "o-a", Repo: "b"}, Number: 5, Title: "Issue OA"},
+		{Repository: ref.Repository{Owner: "O", Repo: "A-5"}, Number: 6, Title: "Issue Upper"},
 	}
 	dir, err := Write(in)
 	if err != nil {
@@ -365,8 +369,11 @@ func TestWriteIssuesQualifiedNames(t *testing.T) {
 		file  string
 		title string
 	}{
-		{"issue-o-a-5.md", "Issue A"},
-		{"issue-o-b-5.md", "Issue B"},
+		{"issue-o+a-5.md", "Issue A"},
+		{"issue-o+b-5.md", "Issue B"},
+		{"issue-o+a-b-5.md", "Issue AB"},
+		{"issue-o-a+b-5.md", "Issue OA"},
+		{"issue-o+a-5-6.md", "Issue Upper"},
 	} {
 		content, err := os.ReadFile(filepath.Join(dir, want.file))
 		if err != nil {

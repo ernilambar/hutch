@@ -151,15 +151,24 @@ func prepare(ctx context.Context, opts Options, arg string, stderr io.Writer) (p
 	if err != nil {
 		return prepared{}, exit.Errorf(exit.Failure, "find previous review: %v", err)
 	}
+	var notes []string
 	var interDiff []byte
+	noInterDiff := false
 	if hasPrevious {
 		interDiff, err = gitx.InterDiff(ctx, opts.Runner, clone.Path, previousHead, refs.Head)
 		if err != nil {
-			return prepared{}, err
+			if ctx.Err() != nil {
+				return prepared{}, err
+			}
+			// The previous head may be gone (deleted refs, gc, another clone);
+			// the prior review is still useful without the inter-diff.
+			noInterDiff = true
+			interDiff = nil
+			notes = append(notes, fmt.Sprintf(
+				"inter-diff.patch not written: cannot diff previous head %s: %v", previousHead, err))
 		}
 	}
 
-	var notes []string
 	if liveHead != refs.Head {
 		notes = append(notes, fmt.Sprintf(
 			"pull request head moved from %s to %s after checks were read; CI data may belong to a different commit",
@@ -194,6 +203,7 @@ func prepare(ctx context.Context, opts Options, arg string, stderr io.Writer) (p
 		PreviousHead:   previousHead,
 		PreviousReview: previousReview,
 		InterDiff:      interDiff,
+		NoInterDiff:    noInterDiff,
 		DataRoot:       paths.Data,
 		Now:            opts.Now(),
 	})
