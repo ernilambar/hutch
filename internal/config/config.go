@@ -12,8 +12,8 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
-	"github.com/ernilambar/tern/internal/app"
-	"github.com/ernilambar/tern/internal/ref"
+	"github.com/ernilambar/hutch/internal/app"
+	"github.com/ernilambar/hutch/internal/ref"
 )
 
 const (
@@ -31,7 +31,7 @@ type Paths struct {
 
 // Resolve returns the paths selected by the environment:
 //
-//	TERN_HOME/config.toml and TERN_HOME/data when TERN_HOME is set,
+//	HUTCH_HOME/config.toml and HUTCH_HOME/data when HUTCH_HOME is set,
 //	otherwise $XDG_CONFIG_HOME and $XDG_DATA_HOME,
 //	otherwise $HOME/.config and $HOME/.local/share.
 //

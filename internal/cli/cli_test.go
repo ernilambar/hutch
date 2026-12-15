@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ernilambar/tern/internal/app"
-	"github.com/ernilambar/tern/internal/exit"
-	runpkg "github.com/ernilambar/tern/internal/run"
+	"github.com/ernilambar/hutch/internal/app"
+	"github.com/ernilambar/hutch/internal/exit"
+	runpkg "github.com/ernilambar/hutch/internal/run"
 )
 
 const testVersion = "9.9.9"

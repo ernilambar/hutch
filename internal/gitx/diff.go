@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ernilambar/tern/internal/exit"
-	"github.com/ernilambar/tern/internal/run"
+	"github.com/ernilambar/hutch/internal/exit"
+	"github.com/ernilambar/hutch/internal/run"
 )
 
 // File is one changed file with its line stats and git attributes.

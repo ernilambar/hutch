@@ -8,13 +8,13 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/ernilambar/tern/internal/bundle"
-	"github.com/ernilambar/tern/internal/config"
-	"github.com/ernilambar/tern/internal/exit"
-	"github.com/ernilambar/tern/internal/github"
-	"github.com/ernilambar/tern/internal/gitx"
-	"github.com/ernilambar/tern/internal/ref"
-	"github.com/ernilambar/tern/internal/repo"
+	"github.com/ernilambar/hutch/internal/bundle"
+	"github.com/ernilambar/hutch/internal/config"
+	"github.com/ernilambar/hutch/internal/exit"
+	"github.com/ernilambar/hutch/internal/github"
+	"github.com/ernilambar/hutch/internal/gitx"
+	"github.com/ernilambar/hutch/internal/ref"
+	"github.com/ernilambar/hutch/internal/repo"
 )
 
 // prepared is the outcome of a prepare run.

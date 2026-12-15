@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ernilambar/tern/internal/exit"
+	"github.com/ernilambar/hutch/internal/exit"
 )
 
 func TestCheckAllowed(t *testing.T) {

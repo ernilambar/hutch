@@ -1,8 +1,8 @@
-# tern
+# Hutch
 
 Turn a GitHub pull request into a local review bundle and a paste-ready prompt for any AI agent.
 
-`tern` does the mechanical part of a pull request review: it finds the right
+Hutch does the mechanical part of a pull request review: it finds the right
 local clone, fetches the pull request without touching your working tree,
 collects the metadata, CI status, linked issues, discussion, conventions,
 changed files and diff, and writes them to a tidy bundle. The agent does the
@@ -14,7 +14,7 @@ judgment.
 - `gh` 2.50.0 or newer, authenticated with `gh auth login`.
 - Go 1.27 or newer to build from source.
 
-`tern` never writes to the pull request, its issues, or your working tree. The
+Hutch never writes to the pull request, its issues, or your working tree. The
 only repository writes are the objects and refs from `git fetch`.
 
 ## Install
@@ -23,14 +23,14 @@ only repository writes are the objects and refs from `git fetch`.
 make install
 ```
 
-This installs the binary with `go install ./cmd/tern` and symlinks
-`~/.claude/skills/tern-review` at the bundled skill. The skill directory is
-created on the first `tern prompt` run, so the symlink dangles until then.
+This installs the binary with `go install ./cmd/hutch` and symlinks
+`~/.claude/skills/hutch-review` at the bundled skill. The skill directory is
+created on the first `hutch prompt` run, so the symlink dangles until then.
 
 To build without installing:
 
 ```bash
-make build      # ./bin/tern
+make build      # ./bin/hutch
 make test       # go test -race ./...
 make lint       # gofmt, go vet, golangci-lint, repository lint gates
 ```
@@ -39,16 +39,16 @@ make lint       # gofmt, go vet, golangci-lint, repository lint gates
 
 ```bash
 # build the bundle; prints its path
-tern prepare https://github.com/owner/repo/pull/123
+hutch prepare https://github.com/owner/repo/pull/123
 
 # build the bundle and print the paste-ready prompt
-tern prompt https://github.com/owner/repo/pull/123
+hutch prompt https://github.com/owner/repo/pull/123
 
 # the URL alone runs prompt
-tern https://github.com/owner/repo/pull/123
+hutch https://github.com/owner/repo/pull/123
 
 # check the local setup
-tern doctor
+hutch doctor
 ```
 
 Run it from any directory; there is no need to `cd` into the clone.
@@ -67,11 +67,11 @@ are lowercased.
 
 The config file lives at:
 
-- `${XDG_CONFIG_HOME:-~/.config}/tern/config.toml`, or
-- `$TERN_HOME/config.toml` when `TERN_HOME` is set.
+- `${XDG_CONFIG_HOME:-~/.config}/hutch/config.toml`, or
+- `$HUTCH_HOME/config.toml` when `HUTCH_HOME` is set.
 
 Bundles, temporary files and the extracted skill live under
-`${XDG_DATA_HOME:-~/.local/share}/tern`, or `$TERN_HOME/data`.
+`${XDG_DATA_HOME:-~/.local/share}/hutch`, or `$HUTCH_HOME/data`.
 
 The file is TOML; paths expand a leading `~`:
 
@@ -93,7 +93,7 @@ configured root; the error names the config file to edit.
 
 ## Doctor
 
-`tern doctor` checks the local setup and prints one line per check:
+`hutch doctor` checks the local setup and prints one line per check:
 
 - `gh` and `git` are installed and meet the minimum versions.
 - `gh` is authenticated.
@@ -134,14 +134,14 @@ to a shell, and every file that contains it says so at the top.
 
 ## Agent usage
 
-`tern prompt` prints two blocks:
+`hutch prompt` prints two blocks:
 
 ```
 # Run in terminal:
 cd /path/to/clone
 
 # Paste into your agent:
-Review PR https://github.com/owner/repo/pull/123. Follow /path/to/tern-review/SKILL.md.
+Review PR https://github.com/owner/repo/pull/123. Follow /path/to/hutch-review/SKILL.md.
 Bundle: /path/to/bundle
 Start with summary.md. Save the review to review.md in the bundle.
 ```
@@ -153,7 +153,7 @@ run commands.
 
 - Run the `cd` line, then paste the agent block into Claude Code.
 - To avoid a permission prompt for bundle rebuilds, allow
-  `Bash(tern prepare:*)` in your Claude settings.
+  `Bash(hutch prepare:*)` in your Claude settings.
 - If Claude runs in a sandbox, it needs read access to the clone and write
   access to the bundle directory (outside the repository) to save
   `review.md`.

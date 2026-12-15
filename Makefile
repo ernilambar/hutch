@@ -1,12 +1,12 @@
-BIN        := tern
-SKILL      := tern-review
-PKG        := ./cmd/tern
-MODULE     := github.com/ernilambar/tern
-DATA_DIR   := $(if $(TERN_HOME),$(TERN_HOME)/data,$(or $(XDG_DATA_HOME),$(HOME)/.local/share)/tern)
+BIN        := hutch
+SKILL      := hutch-review
+PKG        := ./cmd/hutch
+MODULE     := github.com/ernilambar/hutch
+DATA_DIR   := $(if $(HUTCH_HOME),$(HUTCH_HOME)/data,$(or $(XDG_DATA_HOME),$(HOME)/.local/share)/hutch)
 SKILL_LINK := $(HOME)/.claude/skills/$(SKILL)
 
 # Paths where the literal app name is allowed.
-NAME_ALLOWED := ^(go\.mod|go\.sum|Makefile|AGENTS\.md|CONTRIBUTING\.md|README\.md|CHANGELOG\.md|LICENSE|cmd/tern/|internal/app/|skill/tern-review/)|(^|/)testdata/
+NAME_ALLOWED := ^(go\.mod|go\.sum|Makefile|AGENTS\.md|CONTRIBUTING\.md|README\.md|CHANGELOG\.md|LICENSE|cmd/hutch/|internal/app/|skill/hutch-review/)|(^|/)testdata/
 
 .PHONY: build test lint lint-exec lint-name lint-root install
 

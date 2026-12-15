@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ernilambar/tern/internal/app"
-	"github.com/ernilambar/tern/internal/run"
+	"github.com/ernilambar/hutch/internal/app"
+	"github.com/ernilambar/hutch/internal/run"
 )
 
 func requireGit(t *testing.T) {

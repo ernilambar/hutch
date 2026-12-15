@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ernilambar/tern/internal/exit"
-	"github.com/ernilambar/tern/internal/run"
+	"github.com/ernilambar/hutch/internal/exit"
+	"github.com/ernilambar/hutch/internal/run"
 )
 
 // Minimum tool versions. gh 2.50.0 is the first with pr checks --json; git

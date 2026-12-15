@@ -3,8 +3,8 @@ package cli
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/ernilambar/tern/internal/app"
-	"github.com/ernilambar/tern/internal/exit"
+	"github.com/ernilambar/hutch/internal/app"
+	"github.com/ernilambar/hutch/internal/exit"
 )
 
 func newRootCmd(version string, opts Options) *cobra.Command {

@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ernilambar/tern/internal/app"
-	"github.com/ernilambar/tern/internal/exit"
-	runpkg "github.com/ernilambar/tern/internal/run"
+	"github.com/ernilambar/hutch/internal/app"
+	"github.com/ernilambar/hutch/internal/exit"
+	runpkg "github.com/ernilambar/hutch/internal/run"
 )
 
 func doctorResponses() map[string]runpkg.Result {

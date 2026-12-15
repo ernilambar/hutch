@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ernilambar/tern/internal/exit"
-	"github.com/ernilambar/tern/internal/github"
+	"github.com/ernilambar/hutch/internal/exit"
+	"github.com/ernilambar/hutch/internal/github"
 )
 
 // Input is everything needed to write one bundle.

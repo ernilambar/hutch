@@ -14,7 +14,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/ernilambar/tern/internal/app"
+	"github.com/ernilambar/hutch/internal/app"
 )
 
 // The suffix glob keeps the source directory name in the skill itself; the

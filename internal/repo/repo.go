@@ -10,10 +10,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/ernilambar/tern/internal/config"
-	"github.com/ernilambar/tern/internal/exit"
-	"github.com/ernilambar/tern/internal/ref"
-	"github.com/ernilambar/tern/internal/run"
+	"github.com/ernilambar/hutch/internal/config"
+	"github.com/ernilambar/hutch/internal/exit"
+	"github.com/ernilambar/hutch/internal/ref"
+	"github.com/ernilambar/hutch/internal/run"
 )
 
 // Clone is a local clone of a repository with the remote that points at it.

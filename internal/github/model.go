@@ -1,9 +1,9 @@
 package github
 
 import (
-	"github.com/ernilambar/tern/internal/gitx"
-	"github.com/ernilambar/tern/internal/ref"
-	"github.com/ernilambar/tern/internal/repo"
+	"github.com/ernilambar/hutch/internal/gitx"
+	"github.com/ernilambar/hutch/internal/ref"
+	"github.com/ernilambar/hutch/internal/repo"
 )
 
 // Model is everything collected about a pull request for the review bundle.

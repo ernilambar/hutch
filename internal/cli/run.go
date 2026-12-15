@@ -7,9 +7,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/ernilambar/tern/internal/app"
-	"github.com/ernilambar/tern/internal/exit"
-	"github.com/ernilambar/tern/internal/run"
+	"github.com/ernilambar/hutch/internal/app"
+	"github.com/ernilambar/hutch/internal/exit"
+	"github.com/ernilambar/hutch/internal/run"
 )
 
 // Options are the process dependencies of the commands.

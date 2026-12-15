@@ -32,7 +32,7 @@ npx @nilambar/flatlog
 npx @nilambar/flatlog validate
 ```
 
-- `make build` writes `./bin/tern`.
+- `make build` writes `./bin/hutch`.
 - `make test` runs `go test -race ./...`.
 - `make lint` runs the gofmt check, `go vet`, `golangci-lint`, and the
   repository gates for the literal app name, root-level Go files, and `os/exec`.
@@ -56,8 +56,8 @@ npx @nilambar/flatlog validate
   objects; nothing may write inside a working tree. Bundles are written
   atomically, and an existing `review.md` is carried over on rebuild.
 - **Exit codes are typed.** Return errors from `internal/exit`; only
-  `cmd/tern/main.go` calls `os.Exit`.
-- **Paths follow XDG with overrides.** Use `internal/config` (`$TERN_HOME`,
+  `cmd/hutch/main.go` calls `os.Exit`.
+- **Paths follow XDG with overrides.** Use `internal/config` (`$HUTCH_HOME`,
   then `$XDG_CONFIG_HOME`/`$XDG_DATA_HOME`, then `$HOME`); never
   `os.UserConfigDir` or `os.UserCacheDir`. Place tests next to the code, fake
   `gh` through `run.Fake` with `testdata/` JSON, and use real `git` fixtures in

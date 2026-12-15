@@ -8,9 +8,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/ernilambar/tern/internal/exit"
-	"github.com/ernilambar/tern/internal/ref"
-	"github.com/ernilambar/tern/skill"
+	"github.com/ernilambar/hutch/internal/exit"
+	"github.com/ernilambar/hutch/internal/ref"
+	"github.com/ernilambar/hutch/skill"
 )
 
 func newPromptCmd(opts Options) *cobra.Command {

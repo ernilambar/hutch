@@ -10,8 +10,8 @@ Requirements: Go 1.27+, `git` 2.40+, `gh` 2.50+ (run `gh auth login` for real
 runs).
 
 ```bash
-git clone https://github.com/ernilambar/tern.git
-cd tern
+git clone https://github.com/ernilambar/hutch.git
+cd hutch
 go mod download
 make build
 ```
@@ -52,6 +52,6 @@ merged.
 
 ## Issues
 
-Include the output of `./bin/tern --version`, the command you ran, and what you
+Include the output of `./bin/hutch --version`, the command you ran, and what you
 expected. Do not paste tokens, private repository data, or bundle contents you
 cannot share.

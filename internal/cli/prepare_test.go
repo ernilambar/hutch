@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ernilambar/tern/internal/app"
-	"github.com/ernilambar/tern/internal/exit"
-	"github.com/ernilambar/tern/internal/run"
+	"github.com/ernilambar/hutch/internal/app"
+	"github.com/ernilambar/hutch/internal/exit"
+	"github.com/ernilambar/hutch/internal/run"
 )
 
 const prepareHead = "0123456789abcdef0123456789abcdef01234567"

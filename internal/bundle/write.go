@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ernilambar/tern/internal/github"
-	"github.com/ernilambar/tern/internal/gitx"
+	"github.com/ernilambar/hutch/internal/github"
+	"github.com/ernilambar/hutch/internal/gitx"
 )
 
 const (

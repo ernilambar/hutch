@@ -6,8 +6,8 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/ernilambar/tern/internal/app"
-	"github.com/ernilambar/tern/internal/run"
+	"github.com/ernilambar/hutch/internal/app"
+	"github.com/ernilambar/hutch/internal/run"
 )
 
 // ErrHeadMissing means the fetched objects do not contain the pull request

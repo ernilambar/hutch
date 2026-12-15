@@ -1,11 +1,11 @@
-// Command tern prepares GitHub pull requests for AI-assisted review.
+// Command hutch prepares GitHub pull requests for AI-assisted review.
 package main
 
 import (
 	"os"
 
-	"github.com/ernilambar/tern/internal/cli"
-	"github.com/ernilambar/tern/internal/exit"
+	"github.com/ernilambar/hutch/internal/cli"
+	"github.com/ernilambar/hutch/internal/exit"
 )
 
 // version is overridable at build time via -ldflags "-X main.version=...".

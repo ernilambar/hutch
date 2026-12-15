@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/ernilambar/tern/internal/run"
+	"github.com/ernilambar/hutch/internal/run"
 )
 
 // ConventionFile is a repository guidance file read from the base branch.

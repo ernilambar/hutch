@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ernilambar/tern/internal/app"
+	"github.com/ernilambar/hutch/internal/app"
 )
 
 func TestPromptPrintsBlocks(t *testing.T) {

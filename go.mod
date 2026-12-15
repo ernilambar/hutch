@@ -1,4 +1,4 @@
-module github.com/ernilambar/tern
+module github.com/ernilambar/hutch
 
 go 1.27
 

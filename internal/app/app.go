@@ -4,10 +4,10 @@ package app
 
 const (
 	// Name is the binary and command name.
-	Name = "tern"
+	Name = "hutch"
 
 	// EnvHome is the environment variable that overrides the config and data root.
-	EnvHome = "TERN_HOME"
+	EnvHome = "HUTCH_HOME"
 
 	// DirName is the directory name used under the XDG config and data roots.
 	DirName = Name

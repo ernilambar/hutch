@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ernilambar/tern/internal/app"
-	"github.com/ernilambar/tern/internal/ref"
+	"github.com/ernilambar/hutch/internal/app"
+	"github.com/ernilambar/hutch/internal/ref"
 )
 
 func fakeEnv(values map[string]string) func(string) string {

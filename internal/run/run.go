@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ernilambar/tern/internal/exit"
+	"github.com/ernilambar/hutch/internal/exit"
 )
 
 // Timeouts applied to every command.

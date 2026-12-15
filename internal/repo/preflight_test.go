@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ernilambar/tern/internal/exit"
-	"github.com/ernilambar/tern/internal/run"
+	"github.com/ernilambar/hutch/internal/exit"
+	"github.com/ernilambar/hutch/internal/run"
 )
 
 func lookOK(name string) (string, error) { return "/usr/bin/" + name, nil }

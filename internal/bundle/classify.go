@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/ernilambar/tern/internal/gitx"
+	"github.com/ernilambar/hutch/internal/gitx"
 )
 
 // Class is a changed file category.

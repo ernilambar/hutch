@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ernilambar/tern/internal/app"
+	"github.com/ernilambar/hutch/internal/app"
 )
 
 func TestExtract(t *testing.T) {
