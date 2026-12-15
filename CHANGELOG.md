@@ -1,5 +1,8 @@
 # Changelog
 
+## X.X.X - YYYY-MM-DD
+- Changed: macOS builds target Apple Silicon only and require macOS 15 or newer.
+
 ## 0.1.0 - 2026-12-16
 - Added: Build a review bundle and paste-ready prompt from a pull request URL or `owner/repo#N` ref.
 - Added: The `--build-dir` and `--bundle-dir` flags print the bundle folder, with or without rebuilding.
