@@ -45,7 +45,7 @@ func Run(version string, args []string, stdout, stderr io.Writer, opts Options) 
 	err := root.Execute()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "%s: %v\n", app.Name, err)
-		if exit.Code(err) == exit.Usage {
+		if exit.Code(err) == exit.Usage && !exit.SuppressHint(err) {
 			_, _ = fmt.Fprintf(stderr, "see '%s --help'\n", app.Name)
 		}
 	}

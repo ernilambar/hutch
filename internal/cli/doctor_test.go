@@ -199,7 +199,7 @@ func TestDoctorNoHome(t *testing.T) {
 		t.Fatalf("code = %d, want %d", code, exit.Env)
 	}
 	for _, want := range []string{
-		"fail  config cannot locate config and data directories",
+		"fail  config cannot locate config directory",
 		"fail  data directory not resolved",
 		"fail  skill not checked: data directory not resolved",
 	} {

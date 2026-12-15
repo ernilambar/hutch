@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -84,7 +85,7 @@ func (r *Resolver) cloneAt(ctx context.Context, path string, repository ref.Repo
 	if !isClone(path) {
 		return Clone{}, fmt.Errorf("%s is not a git clone", path)
 	}
-	remote, ok, err := r.matchRemote(ctx, path, repository)
+	remote, ok, err := r.matchRemote(ctx, path, repository, true)
 	if err != nil {
 		return Clone{}, err
 	}
@@ -100,7 +101,7 @@ func (r *Resolver) scan(ctx context.Context, repository ref.Repository) ([]Clone
 		var matches []Clone
 		for _, root := range r.Config.Roots {
 			for _, dir := range candidateDirs(root, depth) {
-				remote, ok, err := r.matchRemote(ctx, dir, repository)
+				remote, ok, err := r.matchRemote(ctx, dir, repository, false)
 				if err != nil {
 					return nil, err
 				}
@@ -169,7 +170,8 @@ func isClone(path string) bool {
 }
 
 // matchRemote returns the first remote whose fetch URL points at repository.
-func (r *Resolver) matchRemote(ctx context.Context, dir string, repository ref.Repository) (string, bool, error) {
+// Root scans require a github.com host; explicit mappings accept any host.
+func (r *Resolver) matchRemote(ctx context.Context, dir string, repository ref.Repository, allowAnyHost bool) (string, bool, error) {
 	result, err := r.Runner.Run(ctx, dir, "git", "remote", "-v")
 	if err != nil {
 		return "", false, err
@@ -180,7 +182,14 @@ func (r *Resolver) matchRemote(ctx context.Context, dir string, repository ref.R
 	}
 	for _, line := range strings.Split(string(result.Stdout), "\n") {
 		name, url, ok := parseRemoteLine(line)
-		if ok && remoteMatches(url, repository) {
+		if !ok {
+			continue
+		}
+		matches := remoteMatches
+		if allowAnyHost {
+			matches = remotePathMatches
+		}
+		if matches(url, repository) {
 			return name, true, nil
 		}
 	}
@@ -212,14 +221,27 @@ func parseRemoteLine(line string) (name, url string, ok bool) {
 	return name, url, true
 }
 
-// remoteMatches reports whether a fetch URL ends in owner/repo or
-// owner/repo.git, case-insensitively. SSH, scp-like and HTTPS URLs are
-// recognized; local paths are not.
+// remoteMatches reports whether a fetch URL points at a github.com repository
+// with the same owner and repo, case-insensitively.
 func remoteMatches(rawURL string, repository ref.Repository) bool {
-	path, ok := remotePath(rawURL)
+	host, path, ok := remoteHostPath(rawURL)
+	if !ok || host != "github.com" {
+		return false
+	}
+	return repoPathMatches(path, repository)
+}
+
+// remotePathMatches is like remoteMatches but accepts any host, for explicit
+// repository mappings that may use an SSH host alias.
+func remotePathMatches(rawURL string, repository ref.Repository) bool {
+	_, path, ok := remoteHostPath(rawURL)
 	if !ok {
 		return false
 	}
+	return repoPathMatches(path, repository)
+}
+
+func repoPathMatches(path string, repository ref.Repository) bool {
 	path = strings.TrimSuffix(path, "/")
 	path = strings.TrimSuffix(path, ".git")
 	path = strings.ToLower(path)
@@ -227,26 +249,40 @@ func remoteMatches(rawURL string, repository ref.Repository) bool {
 	return path == target || strings.HasSuffix(path, "/"+target)
 }
 
-// remotePath returns the repository path part of a remote URL.
-func remotePath(rawURL string) (string, bool) {
+// remoteHostPath splits a remote URL into a lowercase host and repository path.
+func remoteHostPath(rawURL string) (host, path string, ok bool) {
 	lower := strings.ToLower(rawURL)
 	for _, scheme := range []string{"https://", "http://", "ssh://", "git://"} {
 		if strings.HasPrefix(lower, scheme) {
 			rest := rawURL[len(scheme):]
 			slash := strings.Index(rest, "/")
 			if slash < 0 {
-				return "", false
+				return "", "", false
 			}
-			return rest[slash+1:], true
+			return authorityHost(rest[:slash]), rest[slash+1:], true
 		}
 	}
 	// scp-like syntax: [user@]host:path
 	if colon := strings.Index(rawURL, ":"); colon > 0 {
 		if slash := strings.Index(rawURL, "/"); slash < 0 || colon < slash {
-			return rawURL[colon+1:], true
+			path = rawURL[colon+1:]
+			if path == "" {
+				return "", "", false
+			}
+			return authorityHost(rawURL[:colon]), path, true
 		}
 	}
-	return "", false
+	return "", "", false
+}
+
+func authorityHost(authority string) string {
+	if at := strings.LastIndex(authority, "@"); at >= 0 {
+		authority = authority[at+1:]
+	}
+	if host, _, err := net.SplitHostPort(authority); err == nil {
+		authority = host
+	}
+	return strings.ToLower(authority)
 }
 
 // checkShallow rejects shallow clones, which cannot provide the history the

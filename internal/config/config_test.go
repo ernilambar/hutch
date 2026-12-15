@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/ernilambar/hutch/internal/app"
+	"github.com/ernilambar/hutch/internal/exit"
 	"github.com/ernilambar/hutch/internal/ref"
 )
 
@@ -75,6 +76,27 @@ func TestResolve(t *testing.T) {
 			},
 		},
 		{
+			name: "both xdg without home",
+			env: map[string]string{
+				"XDG_CONFIG_HOME": "/cfg",
+				"XDG_DATA_HOME":   "/data",
+			},
+			want: Paths{
+				Config: filepath.Join("/cfg", app.DirName, "config.toml"),
+				Data:   filepath.Join("/data", app.DirName),
+			},
+		},
+		{
+			name:    "missing config xdg without home",
+			env:     map[string]string{"XDG_DATA_HOME": "/data"},
+			wantErr: true,
+		},
+		{
+			name:    "missing data xdg without home",
+			env:     map[string]string{"XDG_CONFIG_HOME": "/cfg"},
+			wantErr: true,
+		},
+		{
 			name:    "nothing set",
 			env:     map[string]string{},
 			wantErr: true,
@@ -94,6 +116,25 @@ func TestResolve(t *testing.T) {
 			}
 			if got != tt.want {
 				t.Errorf("Resolve() = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestResolveMissingXDGNamesVariable(t *testing.T) {
+	tests := []struct {
+		name string
+		env  map[string]string
+		want string
+	}{
+		{"missing config", map[string]string{"XDG_DATA_HOME": "/data"}, "XDG_CONFIG_HOME"},
+		{"missing data", map[string]string{"XDG_CONFIG_HOME": "/cfg"}, "XDG_DATA_HOME"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Resolve(fakeEnv(tt.env))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("Resolve() error = %v, want it to name %s", err, tt.want)
 			}
 		})
 	}
@@ -278,5 +319,24 @@ func TestLoad(t *testing.T) {
 	}
 	if _, _, _, err = Load(env); err == nil || !strings.Contains(err.Error(), paths.Config) {
 		t.Errorf("Load() error = %v, want it to name %q", err, paths.Config)
+	} else if exit.Code(err) != exit.Usage || !exit.SuppressHint(err) {
+		t.Errorf("Load() parse error = %v, want usage without hint", err)
+	}
+
+	if err := os.WriteFile(paths.Config, []byte("roots = [\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err = Load(env); exit.Code(err) != exit.Usage || !exit.SuppressHint(err) {
+		t.Errorf("Load() malformed error = %v, want usage without hint", err)
+	}
+
+	if err := os.Remove(paths.Config); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(paths.Config, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err = Load(env); exit.Code(err) != exit.Failure {
+		t.Errorf("Load() read error = %v (code %d), want failure", err, exit.Code(err))
 	}
 }

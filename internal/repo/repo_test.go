@@ -113,6 +113,41 @@ func TestResolveDepthTwo(t *testing.T) {
 	}
 }
 
+func TestResolveSkipsNonGitHubMirror(t *testing.T) {
+	requireGit(t)
+	mirrorRoot, githubRoot := t.TempDir(), t.TempDir()
+	cloneAt(t, mirrorRoot, "mirror", remote{"origin", "git@gitlab.com:owner/repo.git"})
+	githubClone := cloneAt(t, githubRoot, "alpha", remote{"origin", "https://github.com/owner/repo.git"})
+
+	got, warnings, err := newResolver(config.Config{Roots: []string{mirrorRoot, githubRoot}}).Resolve(context.Background(), testRepo)
+	if err != nil {
+		t.Fatalf("Resolve() error: %v", err)
+	}
+	if got.Path != githubClone || got.Remote != "origin" {
+		t.Errorf("Resolve() = %+v, want GitHub clone %q", got, githubClone)
+	}
+	if len(warnings) != 0 {
+		t.Errorf("warnings = %q, want none", warnings)
+	}
+}
+
+func TestResolveExplicitMappingHostAlias(t *testing.T) {
+	requireGit(t)
+	explicit := cloneAt(t, t.TempDir(), "beta", remote{"origin", "git@gh:owner/repo.git"})
+	cfg := config.Config{Repos: []config.Repo{{Repository: testRepo, Path: explicit}}}
+
+	got, warnings, err := newResolver(cfg).Resolve(context.Background(), testRepo)
+	if err != nil {
+		t.Fatalf("Resolve() error: %v", err)
+	}
+	if got.Path != explicit || got.Remote != "origin" {
+		t.Errorf("Resolve() = %+v, want explicit path %q", got, explicit)
+	}
+	if len(warnings) != 0 {
+		t.Errorf("warnings = %q, want none", warnings)
+	}
+}
+
 func TestResolveMultipleClonesWarns(t *testing.T) {
 	requireGit(t)
 	firstRoot, secondRoot := t.TempDir(), t.TempDir()
@@ -248,7 +283,12 @@ func TestRemoteMatches(t *testing.T) {
 		{"https://github.com/owner/repo.git/", true},
 		{"http://github.com/owner/repo", true},
 		{"git://github.com/owner/repo.git", true},
-		{"https://user@example.com/mirror/owner/repo.git", true},
+		{"https://user@github.com/owner/repo.git", true},
+		{"https://github.com:443/owner/repo.git", true},
+		{"https://user@example.com/mirror/owner/repo.git", false},
+		{"https://gitlab.com/owner/repo.git", false},
+		{"git@gitlab.com:owner/repo.git", false},
+		{"git@gh:owner/repo.git", false},
 		{"https://github.com/OWNER/REPO.git", true},
 		{"https://github.com/notowner/repo", false},
 		{"git@github.com:owner/other.git", false},

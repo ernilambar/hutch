@@ -16,8 +16,9 @@ import (
 
 // Timeouts applied to every command.
 const (
-	defaultTimeout = 60 * time.Second
-	fetchTimeout   = 5 * time.Minute
+	defaultTimeout   = 60 * time.Second
+	fetchTimeout     = 5 * time.Minute
+	commandWaitDelay = 5 * time.Second
 )
 
 // Result is the outcome of a command that ran. A nonzero exit code is data:
@@ -80,6 +81,7 @@ func execute(ctx context.Context, dir string, timeout time.Duration, name string
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
 	cmd.Env = environment()
+	cmd.WaitDelay = commandWaitDelay
 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

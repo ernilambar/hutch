@@ -190,9 +190,38 @@ func place(tmp, prDir, name string) error {
 		return err
 	}
 	if backup != "" {
+		if err := preserveNewerReview(backup, target); err != nil {
+			return fmt.Errorf("preserve review.md: %w", err)
+		}
 		_ = os.RemoveAll(backup) //nolint:errcheck // the new bundle is in place
 	}
 	return repointLatest(prDir, name)
+}
+
+// preserveNewerReview copies review.md from the backup when it is newer than,
+// or missing from, the installed bundle.
+func preserveNewerReview(backup, target string) error {
+	backupReview := filepath.Join(backup, "review.md")
+	backupInfo, err := os.Stat(backupReview)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	targetReview := filepath.Join(target, "review.md")
+	targetInfo, err := os.Stat(targetReview)
+	if err == nil && !backupInfo.ModTime().After(targetInfo.ModTime()) {
+		return nil
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	content, err := os.ReadFile(backupReview)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(targetReview, content, 0o644)
 }
 
 // repointLatest atomically points prDir/latest at the bundle directory.

@@ -557,6 +557,86 @@ func TestWriteLatestNewest(t *testing.T) {
 	}
 }
 
+func TestPlaceKeepsNewerReview(t *testing.T) {
+	prDir := t.TempDir()
+	name := "abc1234"
+	oldDir := filepath.Join(prDir, name)
+	tmp := filepath.Join(prDir, "new")
+	if err := os.MkdirAll(oldDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(tmp, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	oldReview := filepath.Join(oldDir, "review.md")
+	newReview := filepath.Join(tmp, "review.md")
+	if err := os.WriteFile(oldReview, []byte("newer\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(newReview, []byte("older\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	older := time.Now().Add(-2 * time.Hour)
+	newer := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(oldReview, newer, newer); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(newReview, older, older); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := place(tmp, prDir, name); err != nil {
+		t.Fatalf("place() error: %v", err)
+	}
+	content, err := os.ReadFile(filepath.Join(oldDir, "review.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(content) != "newer\n" {
+		t.Errorf("review.md = %q, want newer backup content", content)
+	}
+}
+
+func TestPlaceKeepsNewerInstalledReview(t *testing.T) {
+	prDir := t.TempDir()
+	name := "abc1234"
+	oldDir := filepath.Join(prDir, name)
+	tmp := filepath.Join(prDir, "new")
+	if err := os.MkdirAll(oldDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(tmp, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	oldReview := filepath.Join(oldDir, "review.md")
+	newReview := filepath.Join(tmp, "review.md")
+	if err := os.WriteFile(oldReview, []byte("old\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(newReview, []byte("fresh\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	older := time.Now().Add(-2 * time.Hour)
+	newer := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(oldReview, older, older); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(newReview, newer, newer); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := place(tmp, prDir, name); err != nil {
+		t.Fatalf("place() error: %v", err)
+	}
+	content, err := os.ReadFile(filepath.Join(oldDir, "review.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(content) != "fresh\n" {
+		t.Errorf("review.md = %q, want newer installed content", content)
+	}
+}
+
 func TestWriteFailureKeepsPrevious(t *testing.T) {
 	dataRoot := t.TempDir()
 	dir, err := Write(testInput(dataRoot))

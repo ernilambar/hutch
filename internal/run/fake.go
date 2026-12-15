@@ -25,8 +25,12 @@ type Fake struct {
 
 var _ Runner = (*Fake)(nil)
 
-// Run returns the recorded result for the command.
+// Run returns the recorded result for the command, enforcing the same
+// allowlist as Exec.
 func (f *Fake) Run(_ context.Context, _, name string, args ...string) (Result, error) {
+	if err := check(name, args); err != nil {
+		return Result{}, err
+	}
 	key := Key(name, args...)
 	f.Calls = append(f.Calls, key)
 	result, ok := f.Responses[key]

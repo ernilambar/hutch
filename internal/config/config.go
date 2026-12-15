@@ -2,6 +2,7 @@
 package config
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 	"github.com/ernilambar/hutch/internal/app"
+	"github.com/ernilambar/hutch/internal/exit"
 	"github.com/ernilambar/hutch/internal/ref"
 )
 
@@ -44,15 +46,18 @@ func Resolve(getenv func(string) string) (Paths, error) {
 		}, nil
 	}
 	home := getenv("HOME")
-	if home == "" {
-		return Paths{}, errors.New("cannot locate config and data directories: $" + app.EnvHome + " and $HOME are unset")
-	}
 	configBase := getenv("XDG_CONFIG_HOME")
 	if configBase == "" {
+		if home == "" {
+			return Paths{}, errors.New("cannot locate config directory: $XDG_CONFIG_HOME and $HOME are unset")
+		}
 		configBase = filepath.Join(home, ".config")
 	}
 	dataBase := getenv("XDG_DATA_HOME")
 	if dataBase == "" {
+		if home == "" {
+			return Paths{}, errors.New("cannot locate data directory: $XDG_DATA_HOME and $HOME are unset")
+		}
 		dataBase = filepath.Join(home, ".local", "share")
 	}
 	return Paths{
@@ -89,17 +94,16 @@ func Load(getenv func(string) string) (Paths, Config, []string, error) {
 	if err != nil {
 		return Paths{}, Config{}, nil, err
 	}
-	f, err := os.Open(paths.Config)
+	content, err := os.ReadFile(paths.Config)
 	if errors.Is(err, fs.ErrNotExist) {
 		return paths, Config{}, nil, nil
 	}
 	if err != nil {
-		return Paths{}, Config{}, nil, err
+		return Paths{}, Config{}, nil, exit.Errorf(exit.Failure, "read config %s: %v", paths.Config, err)
 	}
-	defer f.Close() //nolint:errcheck // read-only file
-	cfg, warnings, err := Parse(f, getenv("HOME"))
+	cfg, warnings, err := Parse(bytes.NewReader(content), getenv("HOME"))
 	if err != nil {
-		return paths, Config{}, nil, fmt.Errorf("%s: %w", paths.Config, err)
+		return paths, Config{}, nil, exit.WrapNoHint(exit.Usage, fmt.Errorf("%s: %w", paths.Config, err))
 	}
 	return paths, cfg, warnings, nil
 }

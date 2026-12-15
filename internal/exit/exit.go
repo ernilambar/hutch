@@ -18,8 +18,9 @@ const (
 
 // Error is an error with an associated exit code.
 type Error struct {
-	Code int
-	Err  error
+	Code   int
+	Err    error
+	NoHint bool
 }
 
 func (e *Error) Error() string { return e.Err.Error() }
@@ -34,6 +35,22 @@ func Errorf(code int, format string, a ...any) *Error {
 // Wrap attaches code to err.
 func Wrap(code int, err error) *Error {
 	return &Error{Code: code, Err: err}
+}
+
+// NoHintErrorf returns an error with code that suppresses the CLI help hint.
+func NoHintErrorf(code int, format string, a ...any) *Error {
+	return &Error{Code: code, Err: fmt.Errorf(format, a...), NoHint: true}
+}
+
+// WrapNoHint attaches code to err and suppresses the CLI help hint.
+func WrapNoHint(code int, err error) *Error {
+	return &Error{Code: code, Err: err, NoHint: true}
+}
+
+// SuppressHint reports whether err asks the CLI not to print its help hint.
+func SuppressHint(err error) bool {
+	var e *Error
+	return errors.As(err, &e) && e.NoHint
 }
 
 // Code returns the exit code for err: OK for nil, the carried code for an

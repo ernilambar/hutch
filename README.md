@@ -86,9 +86,10 @@ roots = ["~/code", "~/work"]
 "myorg/api" = "~/code/api"
 ```
 
-Scanning matches the fetch URL of a clone (SSH or HTTPS, any remote name) and
-uses the first match in `roots` order, warning about the others. An explicit
-`[repos]` entry always wins. A shallow clone is rejected.
+Scanning matches the fetch URL of a clone on `github.com` (SSH or HTTPS, any
+remote name) and uses the first match in `roots` order, warning about the
+others. An explicit `[repos]` entry always wins and may point at a remote on
+another host, such as an SSH host alias. A shallow clone is rejected.
 
 When no clone matches, add a `[repos]` entry or clone the repository under a
 configured root; the error names the config file to edit.

@@ -34,7 +34,7 @@ func TestPromptPrintsBlocks(t *testing.T) {
 
 	out := stdout.String()
 	parts := []string{
-		"# Run in terminal:\ncd " + absClone + "\n",
+		"# Run in terminal:\ncd '" + absClone + "'\n",
 		"# Paste into your agent:\nReview PR https://github.com/owner/repo/pull/7. Follow " + absSkill + ".\n",
 		"Bundle: " + absBundle + "\n",
 		"Start with summary.md. Save the review to review.md in the bundle.\n",
@@ -57,6 +57,22 @@ func TestPromptPrintsBlocks(t *testing.T) {
 	}
 	if strings.Contains(string(content), "{{") {
 		t.Error("SKILL.md still contains a placeholder")
+	}
+}
+
+func TestShellQuote(t *testing.T) {
+	tests := []struct {
+		path string
+		want string
+	}{
+		{"/tmp/api", "'/tmp/api'"},
+		{"/tmp/my api", "'/tmp/my api'"},
+		{"/tmp/bob's api", `'/tmp/bob'\''s api'`},
+	}
+	for _, tt := range tests {
+		if got := shellQuote(tt.path); got != tt.want {
+			t.Errorf("shellQuote(%q) = %q, want %q", tt.path, got, tt.want)
+		}
 	}
 }
 

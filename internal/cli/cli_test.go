@@ -2,6 +2,8 @@ package cli
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -82,6 +84,35 @@ func TestRootHelpContent(t *testing.T) {
 	}
 	if strings.Contains(out, "completion") {
 		t.Error("completion command should be disabled")
+	}
+}
+
+func TestConfigParseErrorHasNoHint(t *testing.T) {
+	home := t.TempDir()
+	if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte("roots = [\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	opts := Options{
+		Runner:   &runpkg.Fake{},
+		LookPath: func(name string) (string, error) { return "/usr/bin/" + name, nil },
+		Getenv: func(key string) string {
+			if key == app.EnvHome {
+				return home
+			}
+			return ""
+		},
+		Now: func() time.Time { return time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC) },
+	}
+	var stdout, stderr bytes.Buffer
+	err := Run(testVersion, []string{"prepare", "owner/repo#1"}, &stdout, &stderr, opts)
+	if exit.Code(err) != exit.Usage {
+		t.Fatalf("code = %d, want %d (error %v)", exit.Code(err), exit.Usage, err)
+	}
+	if strings.Contains(stderr.String(), "see '"+app.Name+" --help'") {
+		t.Errorf("stderr = %q, want no help hint", stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "config.toml") {
+		t.Errorf("stderr = %q, want the config path", stderr.String())
 	}
 }
 

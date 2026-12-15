@@ -13,6 +13,11 @@
 - Fixed: Stop `git fetch` from writing `FETCH_HEAD`, tags, or remote-tracking refs
 - Fixed: Use the refreshed base branch when retrying a missing head commit
 - Fixed: Count cancelled required checks as failing and avoid `path:0` for outdated threads
+- Fixed: Match only `github.com` remotes when scanning roots, while allowing host aliases in explicit mappings
+- Fixed: Bound timed-out command waits and quote clone paths in prompts
+- Fixed: Preserve concurrent `review.md` writes when replacing a bundle
+- Fixed: Type config read and parse errors and stop requiring `HOME` when XDG paths are set
+- Fixed: Enforce flag-level git and `gh api` allowlists and apply them in the fake runner
 
 ## 0.1.0 - 2026-12-10
 - Added: Project skeleton with help, version, exit codes, and the lint and test harness.

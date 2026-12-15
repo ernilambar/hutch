@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -52,8 +53,13 @@ func runPrompt(ctx context.Context, opts Options, arg string, stdout, stderr io.
 		return exit.Errorf(exit.Failure, "resolve skill path: %v", err)
 	}
 
-	_, err = fmt.Fprintf(stdout, promptFormat, clone, pr.Repository, pr.Number, skillPath, bundlePath)
+	_, err = fmt.Fprintf(stdout, promptFormat, shellQuote(clone), pr.Repository, pr.Number, skillPath, bundlePath)
 	return err
+}
+
+// shellQuote quotes value as one POSIX shell word.
+func shellQuote(value string) string {
+	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }
 
 const promptFormat = `# Run in terminal:

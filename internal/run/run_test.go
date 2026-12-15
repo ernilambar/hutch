@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ernilambar/hutch/internal/app"
 	"github.com/ernilambar/hutch/internal/exit"
 )
 
@@ -28,10 +29,17 @@ func TestCheckAllowed(t *testing.T) {
 		{"gh", "api", "graphql", "-f", "query={ mutation }"},
 		{"gh", "api", "graphql", "-f", "query=query{x}", "-f", "note=mutation"},
 		{"gh", "api", "graphql?query=query{viewer{login}}"},
+		{"gh", "api", "graphql", "--raw-field=query=query{viewer{login}}"},
+		{"gh", "api", "graphql", "-fquery=query{viewer{login}}"},
+		{"gh", "api", "graphql", "-f=query=query{viewer{login}}"},
+		{"gh", "api", "graphql", "--raw-field", "query=query{viewer{login}}"},
 		{"git", "--version"},
 		{"git", "remote", "-v"},
-		{"git", "fetch", "--no-write-fetch-head", "--no-tags", "--no-recurse-submodules", "--refmap=", "origin"},
-		{"git", "fetch", "origin"},
+		{"git", "remote", "--verbose"},
+		{"git", "fetch", "--no-write-fetch-head", "--no-tags", "--no-recurse-submodules", "--refmap=", "origin",
+			"+refs/heads/main:" + app.RefNamespace + "base/main",
+			"+refs/pull/7/head:" + app.RefNamespace + "pr/7/abcdef0"},
+		{"git", "fetch", "--no-tags", "origin", "+refs/heads/main:" + app.RefNamespace + "base/main"},
 		{"git", "rev-parse", "--is-shallow-repository"},
 		{"git", "cat-file", "-e", "abc^{commit}"},
 		{"git", "diff", "--numstat", "a...b"},
@@ -77,6 +85,21 @@ func TestCheckRejected(t *testing.T) {
 		{"gh", "api", "graphql", "-f", "query=# comment\nmutation{doIt}"},
 		{"gh", "api", "graphql", "-f", "query=\n  # comment\n  mutation{doIt}"},
 		{"gh", "api", "graphql?query=mutation{a}"},
+		{"gh", "api", "graphql", "-fquery=mutation{doIt}"},
+		{"gh", "api", "graphql", "-f=query=mutation{doIt}"},
+		{"gh", "api", "graphql", "--raw-field=query=mutation{doIt}"},
+		{"gh", "api", "graphql", "--field=query=@q.graphql"},
+		{"gh", "api", "graphql", "-F=query=@q.graphql"},
+		{"gh", "api", "graphql", "-Fquery=@q.graphql"},
+		{"gh", "api", "graphql", "-Fa=b"},
+		{"gh", "api", "repos/o/r", "--raw-field=a=b"},
+		{"gh", "api", "repos/o/r", "--field=a=b"},
+		{"gh", "api", "repos/o/r", "-fa=b"},
+		{"gh", "api", "repos/o/r", "-Fa=b"},
+		{"gh", "api", "repos/o/r", "-f=a=b"},
+		{"gh", "api", "repos/o/r", "-F=a=b"},
+		{"gh", "api", "repos/o/r", "--raw-field", "a=b"},
+		{"gh", "api", "repos/o/r", "--field", "a=b"},
 		{"git"},
 		{"git", "checkout", "main"},
 		{"git", "switch", "main"},
@@ -89,6 +112,38 @@ func TestCheckRejected(t *testing.T) {
 		{"git", "push"},
 		{"git", "clone", "url"},
 		{"git", "-v"},
+		{"git", "remote"},
+		{"git", "remote", "add", "origin", "url"},
+		{"git", "remote", "set-url", "origin", "url"},
+		{"git", "remote", "remove", "origin"},
+		{"git", "remote", "update"},
+		{"git", "remote", "show", "origin"},
+		{"git", "remote", "-v", "extra"},
+		{"git", "fetch"},
+		{"git", "fetch", "origin"},
+		{"git", "fetch", "--no-tags", "origin"},
+		{"git", "fetch", "origin", "--upload-pack=sh"},
+		{"git", "fetch", "origin", "--upload-pack"},
+		{"git", "fetch", "origin", "-u"},
+		{"git", "fetch", "origin", "--exec=sh"},
+		{"git", "fetch", "origin", "--prune"},
+		{"git", "fetch", "origin", "+refs/heads/main:refs/heads/x"},
+		{"git", "fetch", "origin", "+refs/heads/main:refs/tags/v9"},
+		{"git", "fetch", "origin", "main"},
+		{"git", "fetch", "origin", "+refs/heads/main:"},
+		{"git", "fetch", "--refmap=+refs/heads/main:refs/remotes/origin/main", "origin"},
+		{"git", "diff", "--output=pwn"},
+		{"git", "diff", "--output", "pwn"},
+		{"git", "log", "--output=pwn"},
+		{"git", "show", "--output=pwn"},
+		{"git", "diff", "--ext-diff"},
+		{"git", "show", "--textconv"},
+		{"git", "grep", "-O"},
+		{"git", "grep", "-Oless"},
+		{"git", "grep", "-nO"},
+		{"git", "grep", "-n", "pattern", "-O"},
+		{"git", "grep", "--open-files-in-pager"},
+		{"git", "grep", "--open-files-in-pager=less"},
 		{"rm", "-rf", "/"},
 	}
 	for _, command := range commands {
@@ -131,6 +186,24 @@ func TestExecuteTimeout(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "timed out after") || !strings.Contains(err.Error(), "sleep") {
 		t.Errorf("error = %q, want it to name the command and the timeout", err)
+	}
+}
+
+func TestExecuteWaitDelay(t *testing.T) {
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("sh not installed")
+	}
+	start := time.Now()
+	_, err := execute(context.Background(), t.TempDir(), 50*time.Millisecond, "sh", "-c", "sleep 8 & wait")
+	elapsed := time.Since(start)
+	if err == nil {
+		t.Fatal("execute() = nil, want timeout error")
+	}
+	if !strings.Contains(err.Error(), "timed out after") {
+		t.Errorf("error = %q, want a timeout error", err)
+	}
+	if limit := commandWaitDelay + time.Second; elapsed > limit {
+		t.Errorf("execute() took %s, want at most %s", elapsed, limit)
 	}
 }
 
@@ -201,9 +274,10 @@ func TestEnvironment(t *testing.T) {
 }
 
 func TestFake(t *testing.T) {
+	fetchArgs := []string{"fetch", "origin", "+refs/heads/main:" + app.RefNamespace + "base/main"}
 	fake := &Fake{Responses: map[string]Result{
-		Key("gh", "pr", "view", "1"):  {Stdout: []byte("{}"), Stderr: []byte("warn"), ExitCode: 0},
-		Key("git", "fetch", "origin"): {ExitCode: 1, Stderr: []byte("boom")},
+		Key("gh", "pr", "view", "1"): {Stdout: []byte("{}"), Stderr: []byte("warn"), ExitCode: 0},
+		Key("git", fetchArgs...):     {ExitCode: 1, Stderr: []byte("boom")},
 	}}
 
 	result, err := fake.Run(context.Background(), "/repo", "gh", "pr", "view", "1")
@@ -214,7 +288,7 @@ func TestFake(t *testing.T) {
 		t.Errorf("Run() = %+v, want the recorded result", result)
 	}
 
-	result, err = fake.Run(context.Background(), "/repo", "git", "fetch", "origin")
+	result, err = fake.Run(context.Background(), "/repo", "git", fetchArgs...)
 	if err != nil {
 		t.Fatalf("Run() error: %v", err)
 	}
@@ -225,10 +299,17 @@ func TestFake(t *testing.T) {
 	if _, err := fake.Run(context.Background(), "/repo", "gh", "--version"); err == nil {
 		t.Error("Run() for an unrecorded command = nil, want error")
 	}
+	for _, command := range [][]string{{"gh", "pr", "merge", "1"}, {"git", "push"}} {
+		if _, err := fake.Run(context.Background(), "/repo", command[0], command[1:]...); err == nil {
+			t.Errorf("Run(%q) = nil, want allowlist rejection", command)
+		} else if exit.Code(err) != exit.Failure {
+			t.Errorf("Run(%q) exit code = %d, want %d", command, exit.Code(err), exit.Failure)
+		}
+	}
 
 	want := []string{
 		Key("gh", "pr", "view", "1"),
-		Key("git", "fetch", "origin"),
+		Key("git", fetchArgs...),
 		Key("gh", "--version"),
 	}
 	if strings.Join(fake.Calls, "\n") != strings.Join(want, "\n") {

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+
+	"github.com/ernilambar/hutch/internal/app"
 )
 
 // gitSubcommands are the only git subcommands that may run.
@@ -23,13 +25,103 @@ var gitSubcommands = map[string]bool{
 	"log":              true,
 }
 
-// checkGit accepts only read-only git subcommands.
+// checkGit accepts only read-only git subcommands and flags.
 func checkGit(args []string) error {
 	if len(args) == 0 {
 		return fmt.Errorf("missing subcommand")
 	}
 	if !gitSubcommands[args[0]] {
 		return fmt.Errorf("subcommand %q is not allowed", args[0])
+	}
+	for _, arg := range args[1:] {
+		if arg == "--ext-diff" || arg == "--textconv" {
+			return fmt.Errorf("option %q is not allowed", arg)
+		}
+	}
+	switch args[0] {
+	case "--version":
+		if len(args) > 1 {
+			return fmt.Errorf("--version takes no arguments")
+		}
+		return nil
+	case "remote":
+		return checkGitRemote(args[1:])
+	case "fetch":
+		return checkGitFetch(args[1:])
+	case "diff", "log", "show":
+		return checkGitOutput(args[0], args[1:])
+	case "grep":
+		return checkGitGrep(args[1:])
+	}
+	return nil
+}
+
+func checkGitRemote(args []string) error {
+	if len(args) != 1 || (args[0] != "-v" && args[0] != "--verbose") {
+		return fmt.Errorf("remote only allows -v")
+	}
+	return nil
+}
+
+func checkGitFetch(args []string) error {
+	allowedOptions := map[string]bool{
+		"--no-write-fetch-head":   true,
+		"--no-tags":               true,
+		"--no-recurse-submodules": true,
+		"--refmap=":               true,
+	}
+	remote := ""
+	refspecs := 0
+	for _, arg := range args {
+		if strings.HasPrefix(arg, "-") {
+			if !allowedOptions[arg] {
+				return fmt.Errorf("fetch option %q is not allowed", arg)
+			}
+			continue
+		}
+		if remote == "" {
+			remote = arg
+			continue
+		}
+		spec := strings.TrimPrefix(arg, "+")
+		_, destination, ok := strings.Cut(spec, ":")
+		if !ok || destination == "" || !strings.HasPrefix(destination, app.RefNamespace) {
+			return fmt.Errorf("fetch refspec %q must write under %s", arg, app.RefNamespace)
+		}
+		refspecs++
+	}
+	if remote == "" || refspecs == 0 {
+		return fmt.Errorf("fetch needs a remote and a refspec under %s", app.RefNamespace)
+	}
+	return nil
+}
+
+func checkGitOutput(subcommand string, args []string) error {
+	for _, arg := range args {
+		if arg == "--output" || strings.HasPrefix(arg, "--output=") {
+			return fmt.Errorf("%s option %q is not allowed", subcommand, arg)
+		}
+	}
+	return nil
+}
+
+func checkGitGrep(args []string) error {
+	for _, arg := range args {
+		if arg == "--" {
+			break
+		}
+		if !strings.HasPrefix(arg, "-") || arg == "-" {
+			continue
+		}
+		if strings.HasPrefix(arg, "--") {
+			if arg == "--open-files-in-pager" || strings.HasPrefix(arg, "--open-files-in-pager=") {
+				return fmt.Errorf("grep option %q is not allowed", arg)
+			}
+			continue
+		}
+		if strings.Contains(arg[1:], "O") {
+			return fmt.Errorf("grep option %q is not allowed", arg)
+		}
 	}
 	return nil
 }
@@ -101,7 +193,12 @@ func checkAPI(args []string) error {
 			if i+1 >= len(args) {
 				return fmt.Errorf("%s needs a value", arg)
 			}
-		case arg == "-F" || arg == "--field":
+		case strings.HasPrefix(arg, "--raw-field=") || (strings.HasPrefix(arg, "-f") && len(arg) > 2):
+			if !graphql {
+				return fmt.Errorf("raw fields are only allowed for an inline graphql query")
+			}
+		case arg == "-F" || arg == "--field" || strings.HasPrefix(arg, "--field=") ||
+			(strings.HasPrefix(arg, "-F") && len(arg) > 2):
 			return fmt.Errorf("%s is not allowed: its value cannot be verified as a static query", arg)
 		case arg == "--input" || strings.HasPrefix(arg, "--input="):
 			return fmt.Errorf("%s is not allowed: its content cannot be verified as a static query", arg)
