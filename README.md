@@ -26,19 +26,21 @@ are deleted when old bundles are pruned.
 
 ## Install
 
-Download the binary for your platform from
-[GitHub Releases](https://github.com/ernilambar/hutch/releases), put it on your
-`PATH`, [configure](#configuration) at least one root or repository, then run
-`hutch doctor`. The review skill is embedded in the binary and extracted on
-first use.
-
-To build from source (Go 1.27+, GNU Make):
+macOS (Apple Silicon), via [Homebrew](https://github.com/ernilambar/homebrew-tap):
 
 ```bash
-make build      # ./bin/hutch
-make test
-make lint
+brew install ernilambar/tap/hutch
 ```
+
+Linux: download the binary from
+[GitHub Releases](https://github.com/ernilambar/hutch/releases) and put it on
+your `PATH`.
+
+From source: `make build` (Go 1.27+, GNU Make).
+
+Then [configure](#configuration) at least one root or repository and run
+`hutch doctor`. The review skill is embedded in the binary and extracted on
+first use.
 
 ## Usage
 
