@@ -3,14 +3,14 @@
 ## Overview
 
 This repository contains a Go command line tool that turns a GitHub pull
-request into a local review bundle and a paste-ready prompt for an AI coding
-agent. It shells out only to `gh` and `git`; its dependencies are
+request into a local review bundle and an agent-ready prompt. It shells out
+only to `gh` and `git`; its dependencies are
 `spf13/cobra` and `BurntSushi/toml`.
 
 ## Setup
 
-Requirements: Go 1.27 or newer, `git` 2.40 or newer, and `gh` 2.50 or newer
-(run `gh auth login` before working with real pull requests).
+Requirements: Go 1.27 or newer, GNU Make, `git` 2.40 or newer, and `gh` 2.50
+or newer (run `gh auth login` before working with real pull requests).
 
 ```bash
 go mod download

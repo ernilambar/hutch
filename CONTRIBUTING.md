@@ -1,13 +1,13 @@
 # Contributing
 
 Thanks for helping improve this project. It is a Go CLI that turns a GitHub
-pull request into a review bundle for an AI agent, shelling out only to `gh`
-and `git`.
+pull request into a local review bundle and an agent-ready prompt, shelling
+out only to `gh` and `git`.
 
 ## Setup
 
-Requirements: Go 1.27+, `git` 2.40+, `gh` 2.50+ (run `gh auth login` for real
-runs).
+Requirements: Go 1.27+, GNU Make, `git` 2.40+, `gh` 2.50+ (run `gh auth login`
+for real runs).
 
 ```bash
 git clone https://github.com/ernilambar/hutch.git
@@ -21,7 +21,8 @@ directories. No external services are needed.
 
 ## Checks
 
-Run these before opening a pull request; every step must exit 0.
+Run these before opening a pull request. `gofmt -l .` must print nothing; every
+other step must exit 0.
 
 ```bash
 gofmt -l .

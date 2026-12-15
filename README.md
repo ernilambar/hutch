@@ -1,7 +1,7 @@
 # Hutch
 
-Turn a GitHub pull request into a local review bundle and a paste-ready prompt
-for any AI agent.
+Turn a GitHub pull request into a local review bundle and an agent-ready
+prompt.
 
 Hutch does the mechanical work: it finds your local clone, fetches the pull
 request without touching the working tree, and collects metadata, CI, linked
@@ -25,7 +25,7 @@ Download the binary for your platform from
 `hutch doctor`. The review skill is embedded in the binary and extracted on
 first use.
 
-To build from source (Go 1.27+):
+To build from source (Go 1.27+, GNU Make):
 
 ```bash
 make build      # ./bin/hutch
