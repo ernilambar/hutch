@@ -14,6 +14,17 @@ can be pasted into a GitHub review box as-is. Write as the repository
 maintainer, in first person, addressing the contributor. Omit sections with no
 findings.
 
+Voice:
+
+- Direct and plain. No flattery, no exclamation marks, no "Great PR".
+- Thank only for something specific, once, or not at all.
+- State fixes as plain imperatives: "Return the error here", not "Maybe
+  consider returning the error".
+- Do not hedge must-fix items; state the failure.
+- Ask real questions, not requests disguised as questions.
+- Use "I" consistently; use "we" only when speaking for the project.
+- Do not apologize for requesting changes.
+
 ```markdown
 ## Summary
 
