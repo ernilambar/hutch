@@ -240,7 +240,7 @@ func threadsBody(discussion github.Discussion) string {
 func conventionsBody(conventions gitx.Conventions) string {
 	var b strings.Builder
 	b.WriteString("# Repository conventions (from the base branch)\n\n")
-	if len(conventions.Files) == 0 {
+	if len(conventions.Files) == 0 && len(conventions.Configs) == 0 {
 		b.WriteString("_No convention files found._\n")
 		return b.String()
 	}
@@ -249,6 +249,14 @@ func conventionsBody(conventions gitx.Conventions) string {
 		b.Write(file.Content)
 		if len(file.Content) > 0 && file.Content[len(file.Content)-1] != '\n' {
 			b.WriteString("\n")
+		}
+		b.WriteString("\n")
+	}
+	if len(conventions.Configs) > 0 {
+		b.WriteString("## Tool configs\n\n")
+		b.WriteString("Read one with `git show <base_ref>:<path>` when the change touches what it governs.\n\n")
+		for _, path := range conventions.Configs {
+			fmt.Fprintf(&b, "- `%s`\n", path)
 		}
 		b.WriteString("\n")
 	}

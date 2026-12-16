@@ -116,7 +116,7 @@ Written to `<data>/reviews/<owner>/<repo>/pr-<N>/<sha12>/`, with
 | `ci.md` | Required and all checks |
 | `issue-<owner>+<repo>-<n>.md` | Each linked issue with comments |
 | `threads.md` | Comments, reviews, inline threads |
-| `conventions.md` | Guidance files from the base branch |
+| `conventions.md` | Guides (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, PR template) from the base branch; tool configs by path |
 | `files.txt` | Changed files by class, with line counts |
 | `diff.patch` | Full diff, small pull requests only |
 | `manifests.patch` | Dependency manifest diffs |

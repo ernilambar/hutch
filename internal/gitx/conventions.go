@@ -13,27 +13,33 @@ type ConventionFile struct {
 	Content []byte
 }
 
-// Conventions are the guidance files present at the base branch.
+// Conventions are the guidance files present at the base branch: prose
+// guides with their content, and tool configs by path only.
 type Conventions struct {
-	Files []ConventionFile
+	Files   []ConventionFile
+	Configs []string
 }
 
-// conventionNames are root-level files that hold repository conventions.
-var conventionNames = map[string]bool{
+// guideNames are root-level prose guides whose content is included.
+var guideNames = map[string]bool{
 	"AGENTS.md":                true,
 	"CLAUDE.md":                true,
 	"CONTRIBUTING.md":          true,
 	"PULL_REQUEST_TEMPLATE.md": true,
-	".editorconfig":            true,
-	".gitattributes":           true,
-	"ruff.toml":                true,
-	"pyproject.toml":           true,
-	"phpcs.xml":                true,
-	"phpcs.xml.dist":           true,
 }
 
-// conventionPrefixes match tool configs whose file name carries a suffix.
-var conventionPrefixes = []string{
+// configNames are root-level tool configs listed by path.
+var configNames = map[string]bool{
+	".editorconfig":  true,
+	".gitattributes": true,
+	"ruff.toml":      true,
+	"pyproject.toml": true,
+	"phpcs.xml":      true,
+	"phpcs.xml.dist": true,
+}
+
+// configPrefixes match tool configs whose file name carries a suffix.
+var configPrefixes = []string{
 	".eslintrc",
 	"eslint.config.",
 	".prettierrc",
@@ -43,12 +49,12 @@ var conventionPrefixes = []string{
 	".golangci.",
 }
 
-// isConventionFile reports whether a root-level file holds conventions.
-func isConventionFile(path string) bool {
-	if conventionNames[path] {
+// isConfigFile reports whether a root-level file is a tool config.
+func isConfigFile(path string) bool {
+	if configNames[path] {
 		return true
 	}
-	for _, prefix := range conventionPrefixes {
+	for _, prefix := range configPrefixes {
 		if strings.HasPrefix(path, prefix) {
 			return true
 		}
@@ -56,8 +62,8 @@ func isConventionFile(path string) bool {
 	return false
 }
 
-// ReadConventions reads the root-level guidance files from base, not from the
-// working tree.
+// ReadConventions reads the root-level guides and lists the tool configs at
+// base, not in the working tree.
 func ReadConventions(ctx context.Context, runner run.Runner, dir, base string) (Conventions, error) {
 	args := []string{"ls-tree", base}
 	result, err := runner.Run(ctx, dir, "git", args...)
@@ -71,7 +77,14 @@ func ReadConventions(ctx context.Context, runner run.Runner, dir, base string) (
 	var conventions Conventions
 	for _, line := range strings.Split(string(result.Stdout), "\n") {
 		path, isFile := treeBlob(line)
-		if !isFile || !isConventionFile(path) {
+		if !isFile {
+			continue
+		}
+		if isConfigFile(path) {
+			conventions.Configs = append(conventions.Configs, path)
+			continue
+		}
+		if !guideNames[path] {
 			continue
 		}
 		show := []string{"show", base + ":" + path}

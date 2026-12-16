@@ -74,7 +74,10 @@ func testModel() github.Model {
 				},
 			}},
 		},
-		Conventions: gitx.Conventions{Files: []gitx.ConventionFile{{Path: "AGENTS.md", Content: []byte("rules\n")}}},
+		Conventions: gitx.Conventions{
+			Files:   []gitx.ConventionFile{{Path: "AGENTS.md", Content: []byte("rules\n")}},
+			Configs: []string{".editorconfig"},
+		},
 		Files: []gitx.File{
 			{Path: "internal/x.go", Additions: 10, Deletions: 2},
 			{Path: "go.mod", Additions: 1, Deletions: 1},
@@ -296,6 +299,11 @@ func TestWriteLayoutAndContent(t *testing.T) {
 	}
 	if !strings.HasPrefix(string(conventions), "# Repository conventions (from the base branch)") {
 		t.Errorf("conventions.md missing base-branch header:\n%s", conventions)
+	}
+	for _, want := range []string{"## AGENTS.md\n\nrules\n", "## Tool configs", "- `.editorconfig`"} {
+		if !strings.Contains(string(conventions), want) {
+			t.Errorf("conventions.md missing %q:\n%s", want, conventions)
+		}
 	}
 
 	threads, err := os.ReadFile(filepath.Join(dir, "threads.md"))

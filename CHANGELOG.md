@@ -2,7 +2,9 @@
 
 ## X.X.X - YYYY-MM-DD
 - Added: The `prune` command removes bundles unchanged for longer than `--older-than`, with their refs.
+- Changed: `conventions.md` includes prose guides in full and lists tool configs by path only.
 - Fixed: Pruning keeps the newest bundle with `notes.md`, as it does for `review.md`.
+- Fixed: Linked issues include non-closing references such as "Addresses #N" and "Part of #N".
 
 ## 0.1.2 - 2026-12-16
 - Added: The review skill writes maintainer-only notes to `notes.md`, kept across rebuilds with `review.md`.

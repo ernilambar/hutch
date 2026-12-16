@@ -246,12 +246,13 @@ type Issue struct {
 	FetchError string         `json:"-"`
 }
 
-// linkedIssuePattern matches GitHub closing keywords and issue references.
-var linkedIssuePattern = regexp.MustCompile(`(?i)\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?):?\s+` +
+// linkedIssuePattern matches GitHub closing keywords, and common non-closing
+// ones such as "addresses" or "part of", followed by an issue reference.
+var linkedIssuePattern = regexp.MustCompile(`(?i)\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?|address(?:e[sd])?|refs?|references|related\s+to|relates\s+to|part\s+of|see):?\s+` +
 	`(https?://(?:www\.)?github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+|(?:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#[0-9]+)\b`)
 
 // LinkedIssues returns the deduplicated issues linked from closing references
-// and from closing keywords in the title and body.
+// and from linking keywords in the title and body.
 func LinkedIssues(pr PullRequest, repository ref.Repository) []ref.Issue {
 	seen := map[string]bool{}
 	var issues []ref.Issue

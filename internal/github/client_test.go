@@ -269,7 +269,8 @@ func TestHeadOID(t *testing.T) {
 }
 
 func TestLinkedIssuesKeywords(t *testing.T) {
-	keywords := []string{"fix", "fixes", "fixed", "close", "closes", "closed", "resolve", "resolves", "resolved"}
+	keywords := []string{"fix", "fixes", "fixed", "close", "closes", "closed", "resolve", "resolves", "resolved",
+		"address", "addresses", "addressed", "ref", "refs", "references", "related to", "relates to", "part of", "see"}
 	for _, keyword := range keywords {
 		t.Run(keyword, func(t *testing.T) {
 			got := LinkedIssues(PullRequest{Body: keyword + " #45"}, testRepo)
@@ -286,7 +287,7 @@ func TestLinkedIssuesKeywords(t *testing.T) {
 		Body: "Close https://github.com/other/repo/issues/46\n" +
 			"resolved: other/repo#47\n" +
 			"fixed #45\n" +
-			"prefixes #48 and unfixed #49",
+			"prefixes #48 and unfixed #49 and prefs #50 and unseen #51",
 		ClosingIssues: []ClosingIssue{closing},
 	}
 	got := LinkedIssues(pr, testRepo)

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -404,6 +405,8 @@ func TestReadConventions(t *testing.T) {
 	writeFile(t, dir, "CONTRIBUTING.md", []byte("contribute\n"))
 	writeFile(t, dir, "docs/AGENTS.md", []byte("subdir rules\n"))
 	writeFile(t, dir, "README.md", []byte("readme\n"))
+	writeFile(t, dir, ".editorconfig", []byte("root = true\n"))
+	writeFile(t, dir, "phpstan.neon.dist", []byte("parameters:\n"))
 	base := commitAll(t, dir, "base")
 	writeFile(t, dir, "AGENTS.md", []byte("head rules\n"))
 	commitAll(t, dir, "head")
@@ -427,6 +430,13 @@ func TestReadConventions(t *testing.T) {
 	}
 	if _, ok := got["README.md"]; ok {
 		t.Error("README.md included, want only convention files")
+	}
+	if _, ok := got[".editorconfig"]; ok {
+		t.Error(".editorconfig content included, want configs by path only")
+	}
+	wantConfigs := []string{".editorconfig", "phpstan.neon.dist"}
+	if !slices.Equal(conventions.Configs, wantConfigs) {
+		t.Errorf("Configs = %v, want %v", conventions.Configs, wantConfigs)
 	}
 }
 
