@@ -50,6 +50,8 @@ hutch owner/repo#123                           # short form
 hutch --build-dir <ref>                        # build, print bundle folder only
 hutch --bundle-dir <ref>                       # print existing bundle folder, no rebuild
 hutch doctor                                   # check the setup
+hutch prune --dry-run                          # list bundles unchanged for 30 days
+hutch prune [--older-than 30d]                 # remove them and their refs
 ```
 
 Run from any directory. URL suffixes (`/files`, `?query`, `#fragment`) are

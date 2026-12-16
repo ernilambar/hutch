@@ -34,7 +34,7 @@ type Refs struct {
 // the working tree.
 func Fetch(ctx context.Context, runner run.Runner, dir, remote string, number int, base, headOID string) (Refs, error) {
 	baseRef := app.RefNamespace + "base/" + base
-	headRef := app.RefNamespace + "pr/" + strconv.Itoa(number) + "/" + oidKey(headOID)
+	headRef := HeadRef(number, headOID)
 	prRef := "refs/pull/" + strconv.Itoa(number) + "/head"
 
 	args := []string{
@@ -117,6 +117,11 @@ func FetchOrRefresh(ctx context.Context, runner run.Runner, dir, remote string, 
 		return Refs{}, ErrHeadMissing
 	}
 	return Fetch(ctx, runner, dir, remote, number, refreshedBase, head)
+}
+
+// HeadRef returns the private ref a pull request head is fetched into.
+func HeadRef(number int, headOID string) string {
+	return app.RefNamespace + "pr/" + strconv.Itoa(number) + "/" + oidKey(headOID)
 }
 
 // DeleteRefs removes fetched refs that belong to pruned bundles.

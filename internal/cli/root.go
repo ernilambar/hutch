@@ -80,5 +80,6 @@ Exit codes:
 	})
 
 	root.AddCommand(newDoctorCmd(opts))
+	root.AddCommand(newPruneCmd(opts))
 	return root
 }

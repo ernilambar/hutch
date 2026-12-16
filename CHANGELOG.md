@@ -1,6 +1,7 @@
 # Changelog
 
 ## X.X.X - YYYY-MM-DD
+- Added: The `prune` command removes bundles unchanged for longer than `--older-than`, with their refs.
 - Fixed: Pruning keeps the newest bundle with `notes.md`, as it does for `review.md`.
 
 ## 0.1.2 - 2026-12-16
