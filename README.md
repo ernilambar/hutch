@@ -67,6 +67,16 @@ Start with summary.md. Save the review to review.md in the bundle.
 A sandboxed agent needs read access to the clone and write access to the
 bundle. Open the bundle in an editor with `code "$(hutch --bundle-dir <ref>)"`.
 
+Or have the agent run `hutch` itself:
+
+```
+Run `hutch owner/repo#123` and follow the prompt it prints to review the pull request.
+```
+
+The agent reads the skill and bundle from that prompt and saves `review.md` in
+the bundle. On a closed or merged pull request `hutch` exits 3 and writes no
+bundle; the agent reports the error instead of reviewing.
+
 ## Configuration
 
 Config: `${XDG_CONFIG_HOME:-~/.config}/hutch/config.toml`, or
