@@ -31,7 +31,7 @@ func TestPromptPrintsBlock(t *testing.T) {
 
 	want := "Review PR https://github.com/owner/repo/pull/7. Follow " + absSkill + ".\n" +
 		"Bundle: " + absBundle + "\n" +
-		"Start with summary.md. Save the review to review.md in the bundle.\n"
+		"Start with summary.md. Save the review to review.md and maintainer notes to notes.md in the bundle.\n"
 	if out := stdout.String(); out != want {
 		t.Errorf("stdout = %q, want %q", out, want)
 	}

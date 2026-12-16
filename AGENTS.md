@@ -62,7 +62,8 @@ npx @nilambar/flatlog validate
 - **Respect the repository boundary.** Only `git fetch` may write refs and
   objects, and only `git update-ref -d` may delete stale refs under the
   private ref namespace; nothing may write inside a working tree. Bundles are
-  written atomically, and an existing `review.md` is carried over on rebuild.
+  written atomically, and existing `review.md` and `notes.md` files are
+  carried over on rebuild.
 - **Exit codes are typed.** Return errors from `internal/exit`; only
   `cmd/hutch/main.go` calls `os.Exit`.
 - **Paths follow XDG with overrides.** Use `internal/config` (`$HUTCH_HOME`,

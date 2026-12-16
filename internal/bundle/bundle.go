@@ -70,7 +70,7 @@ type Meta struct {
 
 // Write builds the bundle in a temporary directory, swaps it into place and
 // returns its directory. A previous bundle for the same head commit is kept
-// until the new one is complete, and its review.md is carried over.
+// until the new one is complete, and its agent-written files are carried over.
 func Write(in Input) (string, error) {
 	m := in.Model
 	target := bundlePath(in.DataRoot, m.Repository.Owner, m.Repository.Repo, m.Number, m.PR.HeadRefOid)
@@ -90,8 +90,8 @@ func Write(in Input) (string, error) {
 	if err := writeAll(tmp, in); err != nil {
 		return "", exit.Errorf(exit.Failure, "write bundle: %v", err)
 	}
-	if err := copyReview(target, tmp); err != nil {
-		return "", exit.Errorf(exit.Failure, "keep review.md: %v", err)
+	if err := copyKept(target, tmp); err != nil {
+		return "", exit.Errorf(exit.Failure, "keep agent files: %v", err)
 	}
 	if err := place(tmp, filepath.Dir(target), filepath.Base(target)); err != nil {
 		return "", exit.Errorf(exit.Failure, "install bundle: %v", err)
@@ -333,16 +333,24 @@ func isLowerHex(b byte) bool {
 	return (b >= '0' && b <= '9') || (b >= 'a' && b <= 'f')
 }
 
-// copyReview carries an existing review.md into the new bundle.
-func copyReview(target, tmp string) error {
-	content, err := os.ReadFile(filepath.Join(target, "review.md"))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
+// keptFiles are written by the agent and survive bundle rebuilds.
+var keptFiles = []string{"review.md", "notes.md"}
+
+// copyKept carries existing agent-written files into the new bundle.
+func copyKept(target, tmp string) error {
+	for _, name := range keptFiles {
+		content, err := os.ReadFile(filepath.Join(target, name))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+		if err := os.WriteFile(filepath.Join(tmp, name), content, 0o644); err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
 	}
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(filepath.Join(tmp, "review.md"), content, 0o644)
+	return nil
 }
 
 // recoverBundle restores the newest backup left by an interrupted swap, so a
@@ -439,18 +447,20 @@ func place(tmp, prDir, name string) error {
 		return err
 	}
 	if backup != "" {
-		if err := preserveNewerReview(backup, target); err != nil {
-			return fmt.Errorf("preserve review.md: %w", err)
+		for _, name := range keptFiles {
+			if err := preserveNewer(backup, target, name); err != nil {
+				return fmt.Errorf("preserve %s: %w", name, err)
+			}
 		}
 		_ = os.RemoveAll(backup) //nolint:errcheck // the new bundle is in place
 	}
 	return repointLatest(prDir, name)
 }
 
-// preserveNewerReview copies review.md from the backup when it is newer than,
+// preserveNewer copies the named file from the backup when it is newer than,
 // or missing from, the installed bundle.
-func preserveNewerReview(backup, target string) error {
-	backupReview := filepath.Join(backup, "review.md")
+func preserveNewer(backup, target, name string) error {
+	backupReview := filepath.Join(backup, name)
 	backupInfo, err := os.Stat(backupReview)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -458,7 +468,7 @@ func preserveNewerReview(backup, target string) error {
 	if err != nil {
 		return err
 	}
-	targetReview := filepath.Join(target, "review.md")
+	targetReview := filepath.Join(target, name)
 	targetInfo, err := os.Stat(targetReview)
 	if err == nil && !backupInfo.ModTime().After(targetInfo.ModTime()) {
 		return nil

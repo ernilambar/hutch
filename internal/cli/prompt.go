@@ -41,5 +41,5 @@ func runPrompt(ctx context.Context, opts Options, arg string, stdout, stderr io.
 
 const promptFormat = `Review PR https://github.com/%s/pull/%d. Follow %s.
 Bundle: %s
-Start with summary.md. Save the review to review.md in the bundle.
+Start with summary.md. Save the review to review.md and maintainer notes to notes.md in the bundle.
 `

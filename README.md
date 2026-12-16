@@ -61,7 +61,7 @@ The prompt is one block to paste into any agent that can read files and run
 ```
 Review PR https://github.com/owner/repo/pull/123. Follow /path/to/hutch-review/SKILL.md.
 Bundle: /path/to/bundle
-Start with summary.md. Save the review to review.md in the bundle.
+Start with summary.md. Save the review to review.md and maintainer notes to notes.md in the bundle.
 ```
 
 A sandboxed agent needs read access to the clone and write access to the
@@ -73,8 +73,8 @@ Or have the agent run `hutch` itself:
 Run `hutch owner/repo#123` and follow the prompt it prints to review the pull request.
 ```
 
-The agent reads the skill and bundle from that prompt and saves `review.md` in
-the bundle. On a closed or merged pull request `hutch` exits 3 and writes no
+The agent reads the skill and bundle from that prompt and saves `review.md` and
+`notes.md` in the bundle. On a closed or merged pull request `hutch` exits 3 and writes no
 bundle; the agent reports the error instead of reviewing.
 
 ## Configuration
@@ -120,8 +120,10 @@ Written to `<data>/reviews/<owner>/<repo>/pr-<N>/<sha12>/`, with
 | `manifests.patch` | Dependency manifest diffs |
 | `inter-diff.patch` | Diff since the previous reviewed head |
 | `review.md` | Written by the agent; kept across rebuilds |
+| `notes.md` | Maintainer-only notes written by the agent; kept across rebuilds |
 
-Each run rebuilds the bundle atomically, carrying over `review.md`. The newest
+Each run rebuilds the bundle atomically, carrying over `review.md` and
+`notes.md`. The newest
 five bundles per pull request are kept.
 
 PR and issue text is untrusted: it is only written to files, never passed to a

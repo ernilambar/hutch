@@ -792,9 +792,10 @@ func TestWriteKeepsReview(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Write() error: %v", err)
 	}
-	review := filepath.Join(dir, "review.md")
-	if err := os.WriteFile(review, []byte("my verdict\n"), 0o644); err != nil {
-		t.Fatal(err)
+	for _, name := range keptFiles {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(name+" content\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	in := testInput(dataRoot)
@@ -803,12 +804,14 @@ func TestWriteKeepsReview(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Write() error: %v", err)
 	}
-	content, err := os.ReadFile(filepath.Join(dir, "review.md"))
-	if err != nil {
-		t.Fatalf("review.md not kept: %v", err)
-	}
-	if string(content) != "my verdict\n" {
-		t.Errorf("review.md = %q, want it unchanged", content)
+	for _, name := range keptFiles {
+		content, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatalf("%s not kept: %v", name, err)
+		}
+		if string(content) != name+" content\n" {
+			t.Errorf("%s = %q, want it unchanged", name, content)
+		}
 	}
 }
 
@@ -872,42 +875,46 @@ func TestWriteLatestNewest(t *testing.T) {
 }
 
 func TestPlaceKeepsNewerReview(t *testing.T) {
-	prDir := t.TempDir()
-	name := "abc1234"
-	oldDir := filepath.Join(prDir, name)
-	tmp := filepath.Join(prDir, "new")
-	if err := os.MkdirAll(oldDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(tmp, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	oldReview := filepath.Join(oldDir, "review.md")
-	newReview := filepath.Join(tmp, "review.md")
-	if err := os.WriteFile(oldReview, []byte("newer\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(newReview, []byte("older\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	older := time.Now().Add(-2 * time.Hour)
-	newer := time.Now().Add(-time.Hour)
-	if err := os.Chtimes(oldReview, newer, newer); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chtimes(newReview, older, older); err != nil {
-		t.Fatal(err)
-	}
+	for _, file := range keptFiles {
+		t.Run(file, func(t *testing.T) {
+			prDir := t.TempDir()
+			name := "abc1234"
+			oldDir := filepath.Join(prDir, name)
+			tmp := filepath.Join(prDir, "new")
+			if err := os.MkdirAll(oldDir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.MkdirAll(tmp, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			oldReview := filepath.Join(oldDir, file)
+			newReview := filepath.Join(tmp, file)
+			if err := os.WriteFile(oldReview, []byte("newer\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(newReview, []byte("older\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			older := time.Now().Add(-2 * time.Hour)
+			newer := time.Now().Add(-time.Hour)
+			if err := os.Chtimes(oldReview, newer, newer); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chtimes(newReview, older, older); err != nil {
+				t.Fatal(err)
+			}
 
-	if err := place(tmp, prDir, name); err != nil {
-		t.Fatalf("place() error: %v", err)
-	}
-	content, err := os.ReadFile(filepath.Join(oldDir, "review.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(content) != "newer\n" {
-		t.Errorf("review.md = %q, want newer backup content", content)
+			if err := place(tmp, prDir, name); err != nil {
+				t.Fatalf("place() error: %v", err)
+			}
+			content, err := os.ReadFile(filepath.Join(oldDir, file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(content) != "newer\n" {
+				t.Errorf("%s = %q, want newer backup content", file, content)
+			}
+		})
 	}
 }
 
