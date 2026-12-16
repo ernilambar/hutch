@@ -1,6 +1,6 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
+## 0.1.2 - 2026-12-16
 - Added: The review skill writes maintainer-only notes to `notes.md`, kept across rebuilds with `review.md`.
 - Changed: `review.md` holds only the paste-ready review; full reports and prompt-injection alerts go to `notes.md`.
 - Changed: Paste-ready reviews follow a direct maintainer voice.
