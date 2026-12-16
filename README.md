@@ -125,8 +125,26 @@ Written to `<data>/reviews/<owner>/<repo>/pr-<N>/<sha12>/`, with
 | `notes.md` | Maintainer-only notes written by the agent; kept across rebuilds |
 
 Each run rebuilds the bundle atomically, carrying over `review.md` and
-`notes.md`. The newest
-five bundles per pull request are kept.
+`notes.md`. It then prunes that pull request: the newest five bundles, the
+current head, `latest`, and the newest bundles with `review.md` and `notes.md`
+are kept.
+
+### Cleanup
+
+Bundles of pull requests you never prepare again stay until you remove them.
+`hutch prune` deletes pull request folders unchanged for longer than
+`--older-than` (default `30d`), including `review.md` and `notes.md`, and their
+refs in the clone. Run `hutch prune --dry-run` first to list them.
+
+Fetched commits live in the clone under `refs/hutch/pr/<N>/<sha12>` and
+`refs/hutch/base/<branch>`. To clean up by hand, delete the folder, then the
+refs in the clone named by `clone_path` in `meta.json`:
+
+```bash
+rm -rf <data>/reviews/<owner>/<repo>/pr-<N>
+git -C <clone> for-each-ref --format='%(refname)' refs/hutch/pr/<N>/ |
+  xargs -n1 git -C <clone> update-ref -d
+```
 
 PR and issue text is untrusted: it is only written to files, never passed to a
 shell. Markdown and text files carrying it start with an untrusted-data note;
