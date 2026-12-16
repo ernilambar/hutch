@@ -275,16 +275,34 @@ func Prune(dataRoot, owner, repo string, number int, currentHeadOID string, now 
 		removed = append(removed, head.name)
 		removedKeys[head.name] = true
 	}
-	// A swap backup is stale once its bundle was pruned, or once its bundle is
-	// installed again and the backup is old enough that no concurrent swap can
-	// still need it. A backup without an installed bundle is left for
-	// recoverBundle.
+	if err := sweepBackups(prDir, removedKeys, now); err != nil {
+		return removed, err
+	}
+	if err := sweepTemp(dataRoot, now); err != nil {
+		return removed, err
+	}
+	return removed, nil
+}
+
+// sweepBackups removes stale swap backups in one pull request directory. A
+// backup is stale once its bundle was pruned (listed in removed), or once its
+// bundle is installed again and the backup is old enough that no concurrent
+// swap can still need it. A backup without an installed bundle is left for
+// recoverBundle.
+func sweepBackups(prDir string, removed map[string]bool, now time.Time) error {
+	entries, err := os.ReadDir(prDir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
 	for _, entry := range entries {
 		key, suffix, ok := strings.Cut(entry.Name(), ".old-")
 		if !ok || !isOIDKey(key) {
 			continue
 		}
-		stale := removedKeys[key]
+		stale := removed[key]
 		if info, err := os.Stat(filepath.Join(prDir, key)); err == nil && info.IsDir() {
 			created, known := backupCreated(suffix)
 			stale = stale || !known || now.Sub(created) > staleBackupAge
@@ -293,12 +311,17 @@ func Prune(dataRoot, owner, repo string, number int, currentHeadOID string, now 
 			_ = os.RemoveAll(filepath.Join(prDir, entry.Name()))
 		}
 	}
+	return nil
+}
+
+// sweepTemp removes orphaned bundle temp directories older than staleTempAge.
+func sweepTemp(dataRoot string, now time.Time) error {
 	tmpRoot := filepath.Join(dataRoot, "tmp")
-	tmpEntries, err := os.ReadDir(tmpRoot)
+	entries, err := os.ReadDir(tmpRoot)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return removed, err
+		return err
 	}
-	for _, entry := range tmpEntries {
+	for _, entry := range entries {
 		if !strings.HasPrefix(entry.Name(), "bundle-") {
 			continue
 		}
@@ -310,7 +333,7 @@ func Prune(dataRoot, owner, repo string, number int, currentHeadOID string, now 
 			_ = os.RemoveAll(filepath.Join(tmpRoot, entry.Name()))
 		}
 	}
-	return removed, nil
+	return nil
 }
 
 func validHeadOID(oid string) bool {
