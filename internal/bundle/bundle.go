@@ -236,24 +236,32 @@ func Prune(dataRoot, owner, repo string, number int, currentHeadOID string, now 
 	if target, err := os.Readlink(filepath.Join(prDir, "latest")); err == nil && isOIDKey(target) {
 		kept[target] = true
 	}
-	var reviewed headDir
-	var reviewedTime time.Time
-	for _, head := range heads {
-		if kept[head.name] || head.name == currentKey {
-			continue
+	// Beyond the kept bundles, keep the newest bundle holding each authored
+	// file, so neither the last review nor the last notes is lost.
+	newestAuthored := map[string]string{}
+	for _, name := range keptFiles {
+		var newest headDir
+		var newestTime time.Time
+		for _, head := range heads {
+			if kept[head.name] || head.name == currentKey {
+				continue
+			}
+			info, err := os.Stat(filepath.Join(head.path, name))
+			if err != nil || info.IsDir() {
+				continue
+			}
+			if newest.name == "" || info.ModTime().After(newestTime) ||
+				(info.ModTime().Equal(newestTime) && head.name > newest.name) {
+				newest = head
+				newestTime = info.ModTime()
+			}
 		}
-		info, err := os.Stat(filepath.Join(head.path, "review.md"))
-		if err != nil || info.IsDir() {
-			continue
-		}
-		if reviewed.name == "" || info.ModTime().After(reviewedTime) ||
-			(info.ModTime().Equal(reviewedTime) && head.name > reviewed.name) {
-			reviewed = head
-			reviewedTime = info.ModTime()
+		if newest.name != "" {
+			newestAuthored[name] = newest.name
 		}
 	}
-	if reviewed.name != "" {
-		kept[reviewed.name] = true
+	for _, name := range newestAuthored {
+		kept[name] = true
 	}
 	var removed []string
 	removedKeys := map[string]bool{}

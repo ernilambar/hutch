@@ -694,6 +694,43 @@ func TestPrune(t *testing.T) {
 	}
 }
 
+func TestPruneKeepsNotes(t *testing.T) {
+	dataRoot := t.TempDir()
+	prDir := filepath.Join(dataRoot, "reviews", "owner", "repo", "pr-7")
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	var keys []string
+	for i := 1; i <= 8; i++ {
+		key := strings.Repeat(strconv.Itoa(i), 12)
+		keys = append(keys, key)
+		if err := os.MkdirAll(filepath.Join(prDir, key), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for key, name := range map[string]string{keys[0]: "notes.md", keys[1]: "review.md"} {
+		if err := os.WriteFile(filepath.Join(prDir, key, name), []byte("authored\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, key := range keys {
+		mod := now.Add(-time.Duration(8-i) * time.Hour)
+		if err := os.Chtimes(filepath.Join(prDir, key), mod, mod); err != nil {
+			t.Fatal(err)
+		}
+	}
+	removed, err := Prune(dataRoot, "owner", "repo", 7, strings.Repeat("8", 40), now)
+	if err != nil {
+		t.Fatalf("Prune() error: %v", err)
+	}
+	if len(removed) != 1 || removed[0] != keys[2] {
+		t.Errorf("Prune() removed = %q, want [%q]", removed, keys[2])
+	}
+	for _, name := range []string{filepath.Join(keys[0], "notes.md"), filepath.Join(keys[1], "review.md")} {
+		if _, err := os.Stat(filepath.Join(prDir, name)); err != nil {
+			t.Errorf("%s missing: %v", name, err)
+		}
+	}
+}
+
 func TestPruneKeepsCurrentOlder(t *testing.T) {
 	dataRoot := t.TempDir()
 	prDir := filepath.Join(dataRoot, "reviews", "owner", "repo", "pr-7")
