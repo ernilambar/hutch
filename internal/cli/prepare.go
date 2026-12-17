@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 
 	"github.com/ernilambar/hutch/internal/app"
@@ -23,6 +24,8 @@ type prepared struct {
 	Bundle string
 	// DataRoot is the data directory holding bundles and the extracted skill.
 	DataRoot string
+	// RepositoryDisplay is GitHub's owner/repo casing for printed output.
+	RepositoryDisplay string
 }
 
 // prepare collects the pull request and writes its review bundle.
@@ -42,7 +45,8 @@ func prepare(ctx context.Context, opts Options, arg string, stderr io.Writer) (p
 		return prepared{}, err
 	}
 
-	resolver := repo.Resolver{Runner: opts.Runner, Config: cfg, Paths: paths}
+	workDir, _ := os.Getwd()
+	resolver := repo.Resolver{Runner: opts.Runner, Config: cfg, Paths: paths, WorkingDir: workDir}
 	clone, warnings, err := resolver.Resolve(ctx, pr.Repository)
 	printWarnings(stderr, warnings)
 	if err != nil {
@@ -160,17 +164,19 @@ func prepare(ctx context.Context, opts Options, arg string, stderr io.Writer) (p
 				issue.Repository, issue.Number, issue.FetchError))
 		}
 	}
+	displayRepository := meta.RepositoryDisplay(pr.Repository)
 	model := github.Model{
-		Repository:  pr.Repository,
-		Number:      pr.Number,
-		PR:          meta,
-		Checks:      checks,
-		Issues:      issues,
-		Discussion:  discussion,
-		Conventions: conventions,
-		Files:       files,
-		Clone:       clone,
-		Notes:       notes,
+		Repository:        pr.Repository,
+		RepositoryDisplay: displayRepository,
+		Number:            pr.Number,
+		PR:                meta,
+		Checks:            checks,
+		Issues:            issues,
+		Discussion:        discussion,
+		Conventions:       conventions,
+		Files:             files,
+		Clone:             clone,
+		Notes:             notes,
 	}
 	dir, err := bundle.Write(bundle.Input{
 		Model:          model,
@@ -202,7 +208,7 @@ func prepare(ctx context.Context, opts Options, arg string, stderr io.Writer) (p
 			printWarnings(stderr, []string{fmt.Sprintf("delete old refs: %v", err)})
 		}
 	}
-	return prepared{Bundle: dir, DataRoot: paths.Data}, nil
+	return prepared{Bundle: dir, DataRoot: paths.Data, RepositoryDisplay: displayRepository}, nil
 }
 
 // printWarnings writes non-fatal warnings to stderr.

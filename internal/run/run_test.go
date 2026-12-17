@@ -47,6 +47,7 @@ func TestCheckAllowed(t *testing.T) {
 		{"git", "fetch", "--no-tags", "origin", "+refs/heads/main:" + app.RefNamespace + "base/main"},
 		{"git", "update-ref", "-d", app.RefNamespace + "pr/7/abcdef012345"},
 		{"git", "rev-parse", "--is-shallow-repository"},
+		{"git", "rev-parse", "--show-toplevel"},
 		{"git", "cat-file", "-e", "abc^{commit}"},
 		{"git", "diff", "--numstat", "a...b"},
 		{"git", "show", "base:path"},

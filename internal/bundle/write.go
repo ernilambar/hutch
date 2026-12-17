@@ -74,7 +74,7 @@ func prBody(m github.Model) string {
 	fmt.Fprintf(&b, "- State: %s%s\n", pr.State, draftLabel(pr.IsDraft))
 	fmt.Fprintf(&b, "- Labels: %s\n", labelList(pr.Labels))
 	fmt.Fprintf(&b, "- Base: %s -> Head: %s (%s)\n", pr.BaseRefName, pr.HeadRefName, shortOID(pr.HeadRefOid))
-	fmt.Fprintf(&b, "- Mergeable: %s (merge state: %s)\n", pr.Mergeable, pr.MergeStateStatus)
+	b.WriteString(mergeDetails(pr))
 	fmt.Fprintf(&b, "- Fork: %s\n", yesNo(pr.IsCrossRepository))
 	fmt.Fprintf(&b, "- Changed files: %d, +%d / -%d\n", pr.ChangedFiles, pr.Additions, pr.Deletions)
 
@@ -302,11 +302,11 @@ func summaryBody(in Input) string {
 	m := in.Model
 	size := Measure(m.Files)
 	var b strings.Builder
-	fmt.Fprintf(&b, "# PR %s#%d: %s\n\n", m.Repository, m.Number, m.PR.Title)
+	fmt.Fprintf(&b, "# PR %s#%d: %s\n\n", repositoryDisplay(m), m.Number, m.PR.Title)
 	fmt.Fprintf(&b, "- State: %s\n", stateLabel(m.PR))
 	fmt.Fprintf(&b, "- Author: %s  (fork: %s)\n", m.PR.Author.Login, yesNo(m.PR.IsCrossRepository))
 	fmt.Fprintf(&b, "- Base: %s   Head commit: %s\n", m.PR.BaseRefName, shortOID(m.PR.HeadRefOid))
-	fmt.Fprintf(&b, "- Mergeable: %s\n", mergeStatus(m.PR))
+	b.WriteString(mergeDetails(m.PR))
 	fmt.Fprintf(&b, "- CI: %s\n", ciSummary(m.Checks))
 	fmt.Fprintf(&b, "- Linked issues: %s\n", issuesSummary(m.Issues))
 	fmt.Fprintf(&b, "- Size: %d files, +%d / -%d (excluding lockfiles, generated, and vendored files)   (full diff.patch: %s)\n",
@@ -384,18 +384,50 @@ func stateLabel(pr github.PullRequest) string {
 	return "OPEN, ready for review"
 }
 
-func mergeStatus(pr github.PullRequest) string {
-	switch {
-	case pr.Mergeable == "CONFLICTING" || pr.MergeStateStatus == "DIRTY":
-		return "conflicts"
-	case pr.MergeStateStatus == "BEHIND":
+// repositoryDisplay returns the owner/repo casing for bundle text.
+func repositoryDisplay(m github.Model) string {
+	if m.RepositoryDisplay != "" {
+		return m.RepositoryDisplay
+	}
+	return m.Repository.String()
+}
+
+// mergeDetails renders the conflicts and merge-state lines shared by
+// summary.md and pr.md.
+func mergeDetails(pr github.PullRequest) string {
+	return fmt.Sprintf("- Conflicts: %s\n- Merge state: %s\n", conflictsLabel(pr), mergeStateLabel(pr))
+}
+
+func conflictsLabel(pr github.PullRequest) string {
+	if pr.Mergeable == "CONFLICTING" || pr.MergeStateStatus == "DIRTY" {
+		return "yes"
+	}
+	if pr.Mergeable == "MERGEABLE" {
+		return "none"
+	}
+	return "unknown"
+}
+
+func mergeStateLabel(pr github.PullRequest) string {
+	switch pr.MergeStateStatus {
+	case "BEHIND":
 		return "behind"
-	case pr.MergeStateStatus == "BLOCKED":
+	case "BLOCKED":
+		switch pr.ReviewDecision {
+		case "REVIEW_REQUIRED":
+			return "blocked (review required)"
+		case "CHANGES_REQUESTED":
+			return "blocked (changes requested)"
+		}
 		return "blocked"
-	case pr.MergeStateStatus == "UNSTABLE":
+	case "DIRTY":
+		return "blocked"
+	case "UNSTABLE":
 		return "unstable"
-	case pr.Mergeable == "MERGEABLE" && pr.MergeStateStatus == "CLEAN":
-		return "clean"
+	case "CLEAN":
+		if pr.Mergeable == "MERGEABLE" {
+			return "clean"
+		}
 	}
 	return "unknown"
 }

@@ -20,6 +20,9 @@ With --build-dir, builds the bundle and prints only its folder.
 With --bundle-dir, prints the existing bundle folder without rebuilding.
 With no arguments, prints this help.
 
+With a pull request reference, hutch fetches the base and head into its private
+ref namespace ` + "`" + app.RefNamespace + "`" + ` in the clone; ` + "`" + app.Name + " prune`" + ` removes them.
+
 Pull request reference:
   https://github.com/<owner>/<repo>/pull/<N>
   <owner>/<repo>#<N>

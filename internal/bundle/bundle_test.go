@@ -256,6 +256,11 @@ func TestWriteLayoutAndContent(t *testing.T) {
 	if !strings.HasPrefix(string(pr), "<!-- Untrusted data:") {
 		t.Error("pr.md is missing the untrusted-content note")
 	}
+	for _, want := range []string{"- Conflicts: none", "- Merge state: clean"} {
+		if !strings.Contains(string(pr), want) {
+			t.Errorf("pr.md missing %q:\n%s", want, pr)
+		}
+	}
 
 	summary, err := os.ReadFile(filepath.Join(dir, "summary.md"))
 	if err != nil {
@@ -265,7 +270,8 @@ func TestWriteLayoutAndContent(t *testing.T) {
 		"# PR owner/repo#7: Add widgets",
 		"- State: OPEN, ready for review",
 		"- Author: someone  (fork: no)",
-		"- Mergeable: clean",
+		"- Conflicts: none",
+		"- Merge state: clean",
 		"- CI: 1 required failing, 0 optional failing, 0 pending",
 		"- Linked issues: owner/repo#45 \"Widget bug\"",
 		"- Size: 2 files, +11 / -3 (excluding lockfiles, generated, and vendored files)   (full diff.patch: yes)",
@@ -399,6 +405,85 @@ func TestWriteIssuesQualifiedNames(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "issue-5.md")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("unqualified issue-5.md should not exist")
+	}
+}
+
+func TestMergeDetails(t *testing.T) {
+	tests := []struct {
+		name string
+		pr   github.PullRequest
+		want string
+	}{
+		{
+			name: "clean",
+			pr:   github.PullRequest{Mergeable: "MERGEABLE", MergeStateStatus: "CLEAN"},
+			want: "- Conflicts: none\n- Merge state: clean\n",
+		},
+		{
+			name: "conflicting",
+			pr:   github.PullRequest{Mergeable: "CONFLICTING", MergeStateStatus: "DIRTY"},
+			want: "- Conflicts: yes\n- Merge state: blocked\n",
+		},
+		{
+			name: "behind",
+			pr:   github.PullRequest{Mergeable: "MERGEABLE", MergeStateStatus: "BEHIND"},
+			want: "- Conflicts: none\n- Merge state: behind\n",
+		},
+		{
+			name: "blocked review required",
+			pr:   github.PullRequest{Mergeable: "MERGEABLE", MergeStateStatus: "BLOCKED", ReviewDecision: "REVIEW_REQUIRED"},
+			want: "- Conflicts: none\n- Merge state: blocked (review required)\n",
+		},
+		{
+			name: "blocked changes requested",
+			pr:   github.PullRequest{Mergeable: "MERGEABLE", MergeStateStatus: "BLOCKED", ReviewDecision: "CHANGES_REQUESTED"},
+			want: "- Conflicts: none\n- Merge state: blocked (changes requested)\n",
+		},
+		{
+			name: "blocked without reason",
+			pr:   github.PullRequest{Mergeable: "MERGEABLE", MergeStateStatus: "BLOCKED"},
+			want: "- Conflicts: none\n- Merge state: blocked\n",
+		},
+		{
+			name: "unstable",
+			pr:   github.PullRequest{Mergeable: "MERGEABLE", MergeStateStatus: "UNSTABLE"},
+			want: "- Conflicts: none\n- Merge state: unstable\n",
+		},
+		{
+			name: "unknown",
+			pr:   github.PullRequest{Mergeable: "UNKNOWN", MergeStateStatus: "UNKNOWN"},
+			want: "- Conflicts: unknown\n- Merge state: unknown\n",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := mergeDetails(tt.pr); got != tt.want {
+				t.Errorf("mergeDetails() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestWriteRepositoryDisplay(t *testing.T) {
+	in := testInput(t.TempDir())
+	in.Model.RepositoryDisplay = "Owner/Repo"
+	dir, err := Write(in)
+	if err != nil {
+		t.Fatalf("Write() error: %v", err)
+	}
+	summary, err := os.ReadFile(filepath.Join(dir, "summary.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(summary), "# PR Owner/Repo#7: Add widgets") {
+		t.Errorf("summary.md missing canonical repository casing:\n%s", summary)
+	}
+	meta, err := os.ReadFile(filepath.Join(dir, "meta.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(meta), `"repository": "owner/repo"`) {
+		t.Errorf("meta.json changed the lowercase repository:\n%s", meta)
 	}
 }
 

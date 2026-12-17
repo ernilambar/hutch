@@ -71,7 +71,7 @@ func TestHelp(t *testing.T) {
 
 func TestRootHelpContent(t *testing.T) {
 	out, _, _ := runCLI(t, "--help")
-	for _, want := range []string{"Pull request reference:", "/pull/<N>", "<owner>/<repo>#<N>", "Exit codes:", "--build-dir", "--bundle-dir", "doctor"} {
+	for _, want := range []string{"Pull request reference:", "/pull/<N>", "<owner>/<repo>#<N>", "Exit codes:", "--build-dir", "--bundle-dir", "doctor", app.RefNamespace, "prune` removes them"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("root help missing %q", want)
 		}
