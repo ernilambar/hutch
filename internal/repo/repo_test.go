@@ -385,8 +385,8 @@ func TestResolveCurrentDirNoRemote(t *testing.T) {
 		t.Errorf("exit code = %d, want %d", got, exit.NoClone)
 	}
 	for _, want := range []string{
-		toplevel, "is a git clone but has no remote for owner/repo",
-		"Run: git -C " + toplevel + " remote add upstream git@github.com:owner/repo.git",
+		"no local clone found for owner/repo",
+		"If " + toplevel + " is a clone of a fork, run: git -C " + toplevel + " remote add upstream git@github.com:owner/repo.git",
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error = %q, want it to contain %q", err, want)
@@ -531,6 +531,20 @@ func TestParseRemoteLine(t *testing.T) {
 		if name != tt.wantName || url != tt.wantURL || ok != tt.wantOK {
 			t.Errorf("parseRemoteLine(%q) = (%q, %q, %v), want (%q, %q, %v)",
 				tt.line, name, url, ok, tt.wantName, tt.wantURL, tt.wantOK)
+		}
+	}
+}
+
+func TestNoRemoteCommandQuotesPath(t *testing.T) {
+	tests := map[string]string{
+		"/home/me/code/repo": "git -C /home/me/code/repo remote add upstream https://github.com/owner/repo.git",
+		"/home/me/my code":   "git -C '/home/me/my code' remote add upstream https://github.com/owner/repo.git",
+		"/home/me/it's":      `git -C '/home/me/it'\''s' remote add upstream https://github.com/owner/repo.git`,
+	}
+	for path, want := range tests {
+		e := &noRemoteError{Path: path, Repository: testRepo}
+		if got := e.command(); got != want {
+			t.Errorf("command(%q) = %q, want %q", path, got, want)
 		}
 	}
 }

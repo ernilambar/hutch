@@ -422,7 +422,7 @@ func TestMergeDetails(t *testing.T) {
 		{
 			name: "conflicting",
 			pr:   github.PullRequest{Mergeable: "CONFLICTING", MergeStateStatus: "DIRTY"},
-			want: "- Conflicts: yes\n- Merge state: blocked\n",
+			want: "- Conflicts: yes\n- Merge state: unknown\n",
 		},
 		{
 			name: "behind",
@@ -1138,5 +1138,25 @@ func TestUniqueSiblingEncodesCreation(t *testing.T) {
 	}
 	if _, known := backupCreated("deadbeef"); known {
 		t.Error("backupCreated() on a legacy name reported a time")
+	}
+}
+
+func TestIssueRepositoryCasing(t *testing.T) {
+	m := github.Model{
+		Repository:        ref.Repository{Owner: "acme", Repo: "widget"},
+		RepositoryDisplay: "Acme/Widget",
+		Issues: []github.Issue{
+			{Repository: ref.Repository{Owner: "acme", Repo: "widget"}, Number: 1, Title: "Same"},
+			{Repository: ref.Repository{Owner: "other", Repo: "repo"}, Number: 2, Title: "Other"},
+		},
+	}
+	got := issuesSummary(m)
+	for _, want := range []string{`Acme/Widget#1 "Same"`, `other/repo#2 "Other"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("issuesSummary() = %q, want it to contain %q", got, want)
+		}
+	}
+	if body := issueBody(m, m.Issues[0]); !strings.HasPrefix(body, "# Issue Acme/Widget#1: Same") {
+		t.Errorf("issueBody() heading = %q", strings.SplitN(body, "\n", 2)[0])
 	}
 }

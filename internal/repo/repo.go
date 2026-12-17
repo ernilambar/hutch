@@ -81,7 +81,8 @@ func (r *Resolver) Resolve(ctx context.Context, repository ref.Repository) (Clon
 	}
 	if len(matches) == 0 {
 		if cwdNoRemote != nil {
-			return Clone{}, scanWarnings, exit.Errorf(exit.NoClone, "%v", cwdNoRemote)
+			return Clone{}, scanWarnings, exit.Errorf(exit.NoClone, "%s\n  If %s is a clone of a fork, run: %s",
+				noCloneMessage(repository, r.Paths.Config), cwdNoRemote.Path, cwdNoRemote.command())
 		}
 		return Clone{}, scanWarnings, exit.Errorf(exit.NoClone, "%s", noCloneMessage(repository, r.Paths.Config))
 	}
@@ -122,12 +123,26 @@ type noRemoteError struct {
 }
 
 func (e *noRemoteError) Error() string {
+	return fmt.Sprintf("%s is a git clone but has no remote for %s.\n  Run: %s", e.Path, e.Repository, e.command())
+}
+
+// command returns the git command that adds the missing remote.
+func (e *noRemoteError) command() string {
 	url := "https://github.com/" + e.Repository.String() + ".git"
 	if isSSHRemote(e.FirstRemote) {
 		url = "git@github.com:" + e.Repository.String() + ".git"
 	}
-	return fmt.Sprintf("%s is a git clone but has no remote for %s.\n  Run: git -C %s remote add upstream %s",
-		e.Path, e.Repository, e.Path, url)
+	return "git -C " + shellQuote(e.Path) + " remote add upstream " + url
+}
+
+// shellQuote single-quotes path when it holds characters a shell would
+// interpret.
+func shellQuote(path string) string {
+	const safe = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._-+~:@"
+	if strings.Trim(path, safe) == "" {
+		return path
+	}
+	return "'" + strings.ReplaceAll(path, "'", `'\''`) + "'"
 }
 
 // isSSHRemote reports whether a remote URL uses SSH.

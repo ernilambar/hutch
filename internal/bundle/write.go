@@ -25,7 +25,7 @@ func writeAll(dir string, in Input) error {
 	steps := []func() error{
 		func() error { return writeMarkdown(dir, "pr.md", prBody(in.Model)) },
 		func() error { return writeMarkdown(dir, "ci.md", ciBody(in.Model.Checks)) },
-		func() error { return writeIssues(dir, in.Model.Issues) },
+		func() error { return writeIssues(dir, in.Model) },
 		func() error { return writeMarkdown(dir, "threads.md", threadsBody(in.Model.Discussion)) },
 		func() error { return writePlain(dir, "conventions.md", conventionsBody(in.Model.Conventions)) },
 		func() error { return writeFilesList(dir, in.Model.Files) },
@@ -133,23 +133,23 @@ func checkList(checks []github.Check) string {
 }
 
 // writeIssues writes one file per fetched linked issue.
-func writeIssues(dir string, issues []github.Issue) error {
-	for _, issue := range issues {
+func writeIssues(dir string, m github.Model) error {
+	for _, issue := range m.Issues {
 		if issue.FetchError != "" {
 			continue
 		}
 		name := "issue-" + strings.ToLower(issue.Repository.Owner) + "+" +
 			strings.ToLower(issue.Repository.Repo) + "-" + itoa(issue.Number) + ".md"
-		if err := writeMarkdown(dir, name, issueBody(issue)); err != nil {
+		if err := writeMarkdown(dir, name, issueBody(m, issue)); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func issueBody(issue github.Issue) string {
+func issueBody(m github.Model, issue github.Issue) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Issue %s#%d: %s\n\n", issue.Repository, issue.Number, issue.Title)
+	fmt.Fprintf(&b, "# Issue %s#%d: %s\n\n", issueRepository(m, issue), issue.Number, issue.Title)
 	fmt.Fprintf(&b, "- State: %s\n", issue.State)
 	fmt.Fprintf(&b, "- Labels: %s\n", labelList(issue.Labels))
 	b.WriteString("\n## Body\n\n")
@@ -308,7 +308,7 @@ func summaryBody(in Input) string {
 	fmt.Fprintf(&b, "- Base: %s   Head commit: %s\n", m.PR.BaseRefName, shortOID(m.PR.HeadRefOid))
 	b.WriteString(mergeDetails(m.PR))
 	fmt.Fprintf(&b, "- CI: %s\n", ciSummary(m.Checks))
-	fmt.Fprintf(&b, "- Linked issues: %s\n", issuesSummary(m.Issues))
+	fmt.Fprintf(&b, "- Linked issues: %s\n", issuesSummary(m))
 	fmt.Fprintf(&b, "- Size: %d files, +%d / -%d (excluding lockfiles, generated, and vendored files)   (full diff.patch: %s)\n",
 		size.Files, size.Additions, size.Deletions, yesNo(size.FullDiff))
 	fmt.Fprintf(&b, "- Existing reviews: %s\n", reviewsSummary(m.PR.LatestReviews))
@@ -392,6 +392,15 @@ func repositoryDisplay(m github.Model) string {
 	return m.Repository.String()
 }
 
+// issueRepository returns the display casing for issues in the pull
+// request's repository and the issue's own name otherwise.
+func issueRepository(m github.Model, issue github.Issue) string {
+	if strings.EqualFold(issue.Repository.String(), m.Repository.String()) {
+		return repositoryDisplay(m)
+	}
+	return issue.Repository.String()
+}
+
 // mergeDetails renders the conflicts and merge-state lines shared by
 // summary.md and pr.md.
 func mergeDetails(pr github.PullRequest) string {
@@ -419,8 +428,6 @@ func mergeStateLabel(pr github.PullRequest) string {
 		case "CHANGES_REQUESTED":
 			return "blocked (changes requested)"
 		}
-		return "blocked"
-	case "DIRTY":
 		return "blocked"
 	case "UNSTABLE":
 		return "unstable"
@@ -467,13 +474,13 @@ func failingBucket(bucket string) bool {
 	return bucket == "fail" || bucket == "cancel"
 }
 
-func issuesSummary(issues []github.Issue) string {
-	if len(issues) == 0 {
+func issuesSummary(m github.Model) string {
+	if len(m.Issues) == 0 {
 		return "none found"
 	}
-	parts := make([]string, len(issues))
-	for i, issue := range issues {
-		label := fmt.Sprintf("%s#%d", issue.Repository, issue.Number)
+	parts := make([]string, len(m.Issues))
+	for i, issue := range m.Issues {
+		label := fmt.Sprintf("%s#%d", issueRepository(m, issue), issue.Number)
 		if issue.FetchError != "" {
 			parts[i] = label + " (could not be fetched)"
 			continue

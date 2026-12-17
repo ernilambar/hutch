@@ -61,7 +61,7 @@ issue's intent.
 
 One closing sentence to the contributor stating what the pull request needs
 before merge, or that it is ready; not what the reviewer will do next. For
-example, "This needs a Brevo test before it can merge." or "Good to merge."
+example, "This needs a test for the new option before it can merge." or "Good to merge."
 ```
 
 Never include maintainer-only material (unverified items, skipped paths, CI

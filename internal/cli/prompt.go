@@ -35,11 +35,7 @@ func runPrompt(ctx context.Context, opts Options, arg string, stdout, stderr io.
 		return exit.Errorf(exit.Failure, "resolve skill path: %v", err)
 	}
 
-	display := result.RepositoryDisplay
-	if display == "" {
-		display = pr.String()
-	}
-	_, err = fmt.Fprintf(stdout, promptFormat, display, pr.Number, skillPath, bundlePath)
+	_, err = fmt.Fprintf(stdout, promptFormat, result.RepositoryDisplay, pr.Number, skillPath, bundlePath)
 	return err
 }
 
