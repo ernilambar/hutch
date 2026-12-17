@@ -95,8 +95,8 @@ roots = ["~/code", "~/work"]
 ```
 
 At least one root or mapping is required; otherwise `hutch <ref>` exits 4 and
-`doctor` fails. Lookup order is an explicit `[repos]` mapping, then the current
-directory (including a subdirectory of a clone), then scanning `roots`.
+`doctor` fails. Lookup order is an explicit `[repos]` mapping, then scanning
+`roots`.
 Scanning matches any `github.com` fetch remote (SSH or HTTPS), follows symlinks,
 and takes the first match in `roots` order. Shallow clones are rejected.
 

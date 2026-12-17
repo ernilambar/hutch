@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"strconv"
 
 	"github.com/ernilambar/hutch/internal/app"
@@ -45,8 +44,7 @@ func prepare(ctx context.Context, opts Options, arg string, stderr io.Writer) (p
 		return prepared{}, err
 	}
 
-	workDir, _ := os.Getwd()
-	resolver := repo.Resolver{Runner: opts.Runner, Config: cfg, Paths: paths, WorkingDir: workDir}
+	resolver := repo.Resolver{Runner: opts.Runner, Config: cfg, Paths: paths}
 	clone, warnings, err := resolver.Resolve(ctx, pr.Repository)
 	printWarnings(stderr, warnings)
 	if err != nil {

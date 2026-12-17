@@ -1,16 +1,12 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
+## 0.1.3 - 2026-12-17
 - Added: The `prune` command removes bundles unchanged for longer than `--older-than`, with their refs.
-- Added: Hutch uses the current directory's clone when it matches the pull request repository.
 - Changed: `conventions.md` includes prose guides in full and lists tool configs by path only.
 - Changed: The verdict label moves from `review.md` to `notes.md`; the posted review ends with a closing sentence.
 - Changed: Output and bundle text use GitHub's canonical repository casing.
-- Changed: `--help` mentions the fetched refs and their cleanup.
-- Fixed: Pruning keeps the newest bundle with `notes.md`, as it does for `review.md`.
 - Fixed: `doctor` fails when a configured root or mapped repository path is missing or not a directory.
 - Fixed: Linked issues include non-closing references such as "Addresses #N" and "Part of #N".
-- Fixed: Clone lookup errors name the missing remote and its git command.
 - Fixed: Bundle files show conflicts and merge state separately, with the blocked reason from `reviewDecision`.
 
 ## 0.1.2 - 2026-12-16
