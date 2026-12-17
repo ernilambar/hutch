@@ -2,8 +2,10 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -108,14 +110,18 @@ func runDoctor(ctx context.Context, opts Options, stdout io.Writer) error {
 			}
 		}
 		for _, root := range cfg.Roots {
-			if _, readErr := os.ReadDir(root); readErr != nil {
-				d.warn("root %s: %v", root, readErr)
+			if err := checkDir(root); err != nil {
+				d.fail("root %s: %v", root, err)
 			} else {
 				d.ok("root %s", root)
 			}
 		}
 		resolver := repo.Resolver{Runner: opts.Runner, Config: cfg, Paths: paths}
 		for _, mapping := range cfg.Repos {
+			if err := checkDir(mapping.Path); err != nil {
+				d.fail("repo %s: configured path %s: %v", mapping.Repository, mapping.Path, err)
+				continue
+			}
 			clone, _, err := resolver.Resolve(ctx, mapping.Repository)
 			if err != nil {
 				d.fail("repo %s: %v", mapping.Repository, err)
@@ -147,6 +153,24 @@ func runDoctor(ctx context.Context, opts Options, stdout io.Writer) error {
 func fileExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
+}
+
+// checkDir verifies that path exists and is a readable directory.
+func checkDir(path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return errors.New("does not exist")
+		}
+		return err
+	}
+	if !info.IsDir() {
+		return errors.New("not a directory")
+	}
+	if _, err := os.ReadDir(path); err != nil {
+		return err
+	}
+	return nil
 }
 
 // writableDir creates dir if needed and verifies a file can be written in it.

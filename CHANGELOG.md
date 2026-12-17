@@ -8,6 +8,7 @@
 - Changed: Output and bundle text use GitHub's canonical repository casing.
 - Changed: `--help` mentions the fetched refs and their cleanup.
 - Fixed: Pruning keeps the newest bundle with `notes.md`, as it does for `review.md`.
+- Fixed: `doctor` fails when a configured root or mapped repository path is missing or not a directory.
 - Fixed: Linked issues include non-closing references such as "Addresses #N" and "Part of #N".
 - Fixed: Clone lookup errors name the missing remote and its git command.
 - Fixed: Bundle files show conflicts and merge state separately, with the blocked reason from `reviewDecision`.
