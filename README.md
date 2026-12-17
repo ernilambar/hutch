@@ -95,9 +95,14 @@ roots = ["~/code", "~/work"]
 ```
 
 At least one root or mapping is required; otherwise `hutch <ref>` exits 4 and
-`doctor` fails. Scanning matches any `github.com` fetch remote (SSH or HTTPS),
-follows symlinks, and takes the first match in `roots` order. Shallow clones
-are rejected.
+`doctor` fails. Lookup order is an explicit `[repos]` mapping, then the current
+directory (including a subdirectory of a clone), then scanning `roots`.
+Scanning matches any `github.com` fetch remote (SSH or HTTPS), follows symlinks,
+and takes the first match in `roots` order. Shallow clones are rejected.
+
+The clone needs a fetch remote for the pull request's repository, so a clone of
+a fork needs an `upstream` remote for the parent. A `[repos]` key is the pull
+request's repository, not the fork.
 
 `hutch doctor` checks tool versions, `gh` auth, config parsing, roots and
 mappings, the data directory, and the extracted skill. It creates missing data

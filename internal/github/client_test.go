@@ -93,6 +93,46 @@ func TestPullRequestState(t *testing.T) {
 	}
 }
 
+func TestPullRequestRepositoryDisplay(t *testing.T) {
+	tests := []struct {
+		name string
+		url  string
+		want string
+	}{
+		{"canonical casing", "https://github.com/Owner/Repo/pull/7", "Owner/Repo"},
+		{"matching lowercase", "https://github.com/owner/repo/pull/7", "owner/repo"},
+		{"different repository falls back", "https://github.com/Other/Repo/pull/7", "owner/repo"},
+		{"different host falls back", "https://example.com/Owner/Repo/pull/7", "owner/repo"},
+		{"empty falls back", "", "owner/repo"},
+		{"malformed falls back", "://bad", "owner/repo"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			pr := PullRequest{URL: tt.url}
+			if got := pr.RepositoryDisplay(testRepo); got != tt.want {
+				t.Errorf("RepositoryDisplay() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestPullRequestURLAndReviewDecision(t *testing.T) {
+	fake := &run.Fake{Responses: map[string]run.Result{
+		prViewKey():          {Stdout: fixture(t, "pr-open.json")},
+		baseCheckKey("main"): {},
+	}}
+	pr, err := newClient(fake).PullRequest(context.Background(), 7)
+	if err != nil {
+		t.Fatalf("PullRequest() error: %v", err)
+	}
+	if got, want := pr.RepositoryDisplay(testRepo), "Owner/Repo"; got != want {
+		t.Errorf("RepositoryDisplay() = %q, want %q", got, want)
+	}
+	if pr.ReviewDecision != "REVIEW_REQUIRED" {
+		t.Errorf("ReviewDecision = %q, want REVIEW_REQUIRED", pr.ReviewDecision)
+	}
+}
+
 func TestPullRequestValidation(t *testing.T) {
 	tests := []struct {
 		name      string

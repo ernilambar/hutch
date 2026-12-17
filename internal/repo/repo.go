@@ -28,11 +28,14 @@ type Resolver struct {
 	Runner run.Runner
 	Config config.Config
 	Paths  config.Paths
+	// WorkingDir is the directory hutch was run from; empty skips the lookup.
+	WorkingDir string
 }
 
 // Resolve returns the clone for repository and any warnings about competing
-// clones. An explicit repo mapping takes precedence over scanning the
-// configured roots, one directory deep first, then two.
+// clones. An explicit repo mapping takes precedence, then the clone containing
+// the working directory, then the configured roots scanned one directory deep
+// first, then two.
 func (r *Resolver) Resolve(ctx context.Context, repository ref.Repository) (Clone, []string, error) {
 	if path, ok := r.mapped(repository); ok {
 		clone, err := r.cloneAt(ctx, path, repository)
@@ -40,6 +43,9 @@ func (r *Resolver) Resolve(ctx context.Context, repository ref.Repository) (Clon
 			var exitErr *exit.Error
 			if errors.As(err, &exitErr) {
 				return Clone{}, nil, err
+			}
+			if noRemote := (*noRemoteError)(nil); errors.As(err, &noRemote) {
+				return Clone{}, nil, exit.Errorf(exit.NoClone, "%v", noRemote)
 			}
 			return Clone{}, nil, exit.Errorf(exit.NoClone,
 				"configured path %s is not a clone of %s: %v; fix the \"repos\" entry in %s", path, repository, err, r.Paths.Config)
@@ -50,13 +56,35 @@ func (r *Resolver) Resolve(ctx context.Context, repository ref.Repository) (Clon
 		return clone, nil, nil
 	}
 
+	if len(r.Config.Roots) == 0 && len(r.Config.Repos) == 0 {
+		return Clone{}, nil, exit.Errorf(exit.NoClone, "%s", noCloneMessage(repository, r.Paths.Config))
+	}
+
+	var cwdNoRemote *noRemoteError
+	if r.WorkingDir != "" {
+		clone, noRemote, err := r.currentDir(ctx, repository)
+		if err != nil {
+			return Clone{}, nil, err
+		}
+		if clone.Path != "" {
+			if err := r.checkShallow(ctx, clone); err != nil {
+				return Clone{}, nil, err
+			}
+			return clone, nil, nil
+		}
+		cwdNoRemote = noRemote
+	}
+
 	matches, scanWarnings, err := r.scan(ctx, repository)
 	if err != nil {
 		return Clone{}, scanWarnings, err
 	}
 	if len(matches) == 0 {
-		return Clone{}, scanWarnings, exit.Errorf(exit.NoClone,
-			"no local clone found for %s; add a \"%s\" entry under [repos] in %s", repository, repository, r.Paths.Config)
+		if cwdNoRemote != nil {
+			return Clone{}, scanWarnings, exit.Errorf(exit.NoClone, "%s\n  If %s is a clone of a fork, run: %s",
+				noCloneMessage(repository, r.Paths.Config), cwdNoRemote.Path, cwdNoRemote.command())
+		}
+		return Clone{}, scanWarnings, exit.Errorf(exit.NoClone, "%s", noCloneMessage(repository, r.Paths.Config))
 	}
 
 	clone := matches[0]
@@ -80,19 +108,100 @@ func (r *Resolver) mapped(repository ref.Repository) (string, bool) {
 	return "", false
 }
 
+// noCloneMessage explains how to configure a clone when none matched.
+func noCloneMessage(repository ref.Repository, configPath string) string {
+	return fmt.Sprintf(
+		"no local clone found for %s; add a \"%s\" entry under [repos] in %s; a fork clone works once it has a remote for the target",
+		repository, repository, configPath)
+}
+
+// noRemoteError reports a clone that has no remote for the target repository.
+type noRemoteError struct {
+	Path        string
+	Repository  ref.Repository
+	FirstRemote string
+}
+
+func (e *noRemoteError) Error() string {
+	return fmt.Sprintf("%s is a git clone but has no remote for %s.\n  Run: %s", e.Path, e.Repository, e.command())
+}
+
+// command returns the git command that adds the missing remote.
+func (e *noRemoteError) command() string {
+	url := "https://github.com/" + e.Repository.String() + ".git"
+	if isSSHRemote(e.FirstRemote) {
+		url = "git@github.com:" + e.Repository.String() + ".git"
+	}
+	return "git -C " + shellQuote(e.Path) + " remote add upstream " + url
+}
+
+// shellQuote single-quotes path when it holds characters a shell would
+// interpret.
+func shellQuote(path string) string {
+	const safe = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._-+~:@"
+	if strings.Trim(path, safe) == "" {
+		return path
+	}
+	return "'" + strings.ReplaceAll(path, "'", `'\''`) + "'"
+}
+
+// isSSHRemote reports whether a remote URL uses SSH.
+func isSSHRemote(rawURL string) bool {
+	lower := strings.ToLower(strings.TrimSpace(rawURL))
+	if strings.HasPrefix(lower, "ssh://") {
+		return true
+	}
+	return !strings.Contains(lower, "://") && strings.Contains(lower, ":")
+}
+
+// newNoRemoteError builds the no-remote error for path, using the first
+// remote's URL scheme for the suggested upstream.
+func newNoRemoteError(path string, repository ref.Repository, entries []remoteEntry) *noRemoteError {
+	first := ""
+	if len(entries) > 0 {
+		first = entries[0].url
+	}
+	return &noRemoteError{Path: path, Repository: repository, FirstRemote: first}
+}
+
 // cloneAt verifies that path is a clone of repository.
 func (r *Resolver) cloneAt(ctx context.Context, path string, repository ref.Repository) (Clone, error) {
 	if !isClone(path) {
 		return Clone{}, fmt.Errorf("%s is not a git clone", path)
 	}
-	remote, ok, err := r.matchRemote(ctx, path, repository, true)
+	entries, err := r.remoteEntries(ctx, path)
 	if err != nil {
 		return Clone{}, err
 	}
-	if !ok {
-		return Clone{}, fmt.Errorf("%s has no remote for %s", path, repository)
+	if remote, ok := matchEntries(entries, repository, true); ok {
+		return Clone{Path: path, Remote: remote}, nil
 	}
-	return Clone{Path: path, Remote: remote}, nil
+	return Clone{}, newNoRemoteError(path, repository, entries)
+}
+
+// currentDir returns the clone containing the working directory, or a
+// noRemoteError when the repository top level is a clone without a matching
+// remote.
+func (r *Resolver) currentDir(ctx context.Context, repository ref.Repository) (Clone, *noRemoteError, error) {
+	result, err := r.Runner.Run(ctx, r.WorkingDir, "git", "rev-parse", "--show-toplevel")
+	if err != nil {
+		return Clone{}, nil, err
+	}
+	if result.ExitCode != 0 {
+		return Clone{}, nil, nil
+	}
+	top := strings.TrimSpace(string(result.Stdout))
+	if top == "" {
+		return Clone{}, nil, nil
+	}
+	entries, err := r.remoteEntries(ctx, top)
+	if err != nil {
+		return Clone{}, nil, err
+	}
+	if remote, ok := matchEntries(entries, repository, false); ok {
+		return Clone{Path: top, Remote: remote}, nil, nil
+	}
+	return Clone{}, newNoRemoteError(top, repository, entries), nil
 }
 
 // scan finds clones under the configured roots, shallowest depth first, and
@@ -194,31 +303,57 @@ func isClone(path string) bool {
 	return err == nil
 }
 
-// matchRemote returns the first remote whose fetch URL points at repository.
-// Root scans require a github.com host; explicit mappings accept any host.
-func (r *Resolver) matchRemote(ctx context.Context, dir string, repository ref.Repository, allowAnyHost bool) (string, bool, error) {
+// remoteEntry is a remote and its fetch URL.
+type remoteEntry struct {
+	name string
+	url  string
+}
+
+// remoteEntries returns the fetch remotes listed by git remote -v, in order.
+func (r *Resolver) remoteEntries(ctx context.Context, dir string) ([]remoteEntry, error) {
 	result, err := r.Runner.Run(ctx, dir, "git", "remote", "-v")
 	if err != nil {
-		return "", false, err
+		return nil, err
 	}
 	if result.ExitCode != 0 {
-		// A broken or partial clone is not a match.
-		return "", false, nil
+		// A broken or partial clone has no usable remotes.
+		return nil, nil
 	}
+	var entries []remoteEntry
 	for _, line := range strings.Split(string(result.Stdout), "\n") {
 		name, url, ok := parseRemoteLine(line)
 		if !ok {
 			continue
 		}
-		matches := remoteMatches
-		if allowAnyHost {
-			matches = remotePathMatches
-		}
-		if matches(url, repository) {
-			return name, true, nil
+		entries = append(entries, remoteEntry{name: name, url: url})
+	}
+	return entries, nil
+}
+
+// matchEntries returns the first remote whose fetch URL points at repository.
+// Root scans require a github.com host; explicit mappings accept any host.
+func matchEntries(entries []remoteEntry, repository ref.Repository, allowAnyHost bool) (string, bool) {
+	matches := remoteMatches
+	if allowAnyHost {
+		matches = remotePathMatches
+	}
+	for _, entry := range entries {
+		if matches(entry.url, repository) {
+			return entry.name, true
 		}
 	}
-	return "", false, nil
+	return "", false
+}
+
+// matchRemote returns the first remote whose fetch URL points at repository.
+// Root scans require a github.com host; explicit mappings accept any host.
+func (r *Resolver) matchRemote(ctx context.Context, dir string, repository ref.Repository, allowAnyHost bool) (string, bool, error) {
+	entries, err := r.remoteEntries(ctx, dir)
+	if err != nil {
+		return "", false, err
+	}
+	name, ok := matchEntries(entries, repository, allowAnyHost)
+	return name, ok, nil
 }
 
 // parseRemoteLine parses one "git remote -v" line into a remote and its fetch

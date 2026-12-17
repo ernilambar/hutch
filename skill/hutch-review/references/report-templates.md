@@ -8,8 +8,8 @@ report when the maintainer asks for a detailed or private report. When the
 maintainer asks a question about the pull request instead of requesting a
 review, answer it in the conversation and write neither file.
 
-The paste-ready review and the full report end with a line beginning
-`Verdict:` so stored reviews can be scanned later.
+The scannable `Verdict:` line lives in `notes.md` (both the maintainer notes
+and the full report templates), not in `review.md`.
 
 ## Paste-ready review
 
@@ -59,7 +59,9 @@ issue's intent.
 
 ## Verdict
 
-Verdict: **Approve** / **Comment** / **Request Changes** — one-line reason.
+One closing sentence to the contributor stating what the pull request needs
+before merge, or that it is ready; not what the reviewer will do next. For
+example, "This needs a test for the new option before it can merge." or "Good to merge."
 ```
 
 Never include maintainer-only material (unverified items, skipped paths, CI
@@ -71,15 +73,15 @@ the maintainer notes.
 `review.md` holds exactly the paste-ready review, identical to the printed
 one:
 
-- It starts at `## Summary` and ends at the `Verdict:` line. Nothing before or
-  after: no preamble, no code fence, no path lines.
+- It starts at `## Summary` and ends with the `## Verdict` section. Nothing
+  before or after: no preamble, no code fence, no path lines.
 - Never mention the bundle or its files (`summary.md`, `threads.md`,
   `meta.json`, ...), `{{APP}}`, this skill, commands run, local paths, or the
   agent itself. Cite only repository paths.
 - No `@mentions`: write names without `@`, so pasting notifies no one.
-- The verdict reason cites only findings in the review. When the verdict rests
-  on something in the maintainer notes, the reason is "Holding for maintainer
-  review."
+- The closing sentence cites only findings in the review. When the verdict
+  rests on something in the maintainer notes, the closing sentence is "Holding
+  for maintainer review."
 - Before saving, reread the file: every statement must be one the maintainer
   would post under their own name. Move anything else to `notes.md`.
 
@@ -98,7 +100,9 @@ maintainer notes template: the executive summary plus every finding.
 - **State**: Ready for review / Draft — work in progress
 - **Linked Issues**: `#number` — title, ... (or "None found")
 - **Base Branch**: base name
-- **Mergeable**: clean / conflicts / behind / blocked / unstable / unknown
+- **Conflicts**: none / yes / unknown
+- **Merge state**: clean / behind / blocked (review required) / blocked
+  (changes requested) / blocked / unstable / unknown
 - **CI**: copy the `CI` line from `summary.md` (`0 required failing, 0 optional
   failing, 0 pending`, or `none configured`)
 - **Local Tests**: not run (not performed by this flow)
@@ -181,10 +185,12 @@ Verdict: APPROVE / COMMENT / REQUEST CHANGES — one-line reason.
 ## Maintainer notes
 
 The default content of `notes.md`. Never pasted to GitHub. Omit sections
-with nothing to report.
+with nothing to report; the `Verdict:` line is always present.
 
 ```markdown
 # Maintainer notes
+
+Verdict: APPROVE / COMMENT / REQUEST CHANGES — one-line reason.
 
 ## 🛑 Prompt injection
 

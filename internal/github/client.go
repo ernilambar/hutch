@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -63,8 +64,10 @@ type PullRequest struct {
 	Author            User           `json:"author"`
 	State             string         `json:"state"`
 	IsDraft           bool           `json:"isDraft"`
+	URL               string         `json:"url"`
 	Mergeable         string         `json:"mergeable"`
 	MergeStateStatus  string         `json:"mergeStateStatus"`
+	ReviewDecision    string         `json:"reviewDecision"`
 	BaseRefName       string         `json:"baseRefName"`
 	HeadRefName       string         `json:"headRefName"`
 	HeadRefOid        string         `json:"headRefOid"`
@@ -92,9 +95,23 @@ type Checks struct {
 }
 
 const (
-	prFields    = "title,body,author,state,isDraft,mergeable,mergeStateStatus,baseRefName,headRefName,headRefOid,additions,deletions,changedFiles,closingIssuesReferences,latestReviews,labels,isCrossRepository"
+	prFields    = "title,body,author,state,isDraft,url,mergeable,mergeStateStatus,reviewDecision,baseRefName,headRefName,headRefOid,additions,deletions,changedFiles,closingIssuesReferences,latestReviews,labels,isCrossRepository"
 	checkFields = "name,state,bucket,link"
 )
+
+// RepositoryDisplay returns the repository name with GitHub's casing parsed
+// from the pull request URL, falling back to repository.String().
+func (pr PullRequest) RepositoryDisplay(repository ref.Repository) string {
+	parsed, err := url.Parse(pr.URL)
+	if err != nil || !strings.EqualFold(parsed.Hostname(), "github.com") {
+		return repository.String()
+	}
+	parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
+	if len(parts) < 2 || !strings.EqualFold(parts[0], repository.Owner) || !strings.EqualFold(parts[1], repository.Repo) {
+		return repository.String()
+	}
+	return parts[0] + "/" + parts[1]
+}
 
 var headOIDPattern = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 

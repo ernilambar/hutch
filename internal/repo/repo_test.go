@@ -258,24 +258,48 @@ func TestResolveExplicitMappingWins(t *testing.T) {
 
 func TestResolveExplicitMappingInvalid(t *testing.T) {
 	requireGit(t)
+	path := t.TempDir()
+	cfg := config.Config{Repos: []config.Repo{{Repository: testRepo, Path: path}}}
+	_, _, err := newResolver(cfg).Resolve(context.Background(), testRepo)
+	if err == nil {
+		t.Fatal("Resolve() = nil, want error")
+	}
+	if got := exit.Code(err); got != exit.NoClone {
+		t.Errorf("exit code = %d, want %d", got, exit.NoClone)
+	}
+	for _, want := range []string{path, "not a git clone", `"repos"`, testConfigPath} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error = %q, want it to contain %q", err, want)
+		}
+	}
+}
+
+func TestResolveExplicitMappingNoRemote(t *testing.T) {
+	requireGit(t)
 	tests := []struct {
-		name string
-		path func(t *testing.T) string
+		name    string
+		remotes []remote
+		wantURL string
 	}{
 		{
-			name: "not a clone",
-			path: func(t *testing.T) string { return t.TempDir() },
+			name:    "https first remote",
+			remotes: []remote{{"origin", "https://github.com/someone/other.git"}},
+			wantURL: "https://github.com/owner/repo.git",
 		},
 		{
-			name: "wrong remote",
-			path: func(t *testing.T) string {
-				return cloneAt(t, t.TempDir(), "other", remote{"origin", "https://github.com/someone/other.git"})
-			},
+			name:    "ssh first remote",
+			remotes: []remote{{"origin", "git@gitlab.com:someone/other.git"}},
+			wantURL: "git@github.com:owner/repo.git",
+		},
+		{
+			name:    "no remotes",
+			remotes: nil,
+			wantURL: "https://github.com/owner/repo.git",
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			path := tt.path(t)
+			path := cloneAt(t, t.TempDir(), "fork", tt.remotes...)
 			cfg := config.Config{Repos: []config.Repo{{Repository: testRepo, Path: path}}}
 			_, _, err := newResolver(cfg).Resolve(context.Background(), testRepo)
 			if err == nil {
@@ -284,12 +308,124 @@ func TestResolveExplicitMappingInvalid(t *testing.T) {
 			if got := exit.Code(err); got != exit.NoClone {
 				t.Errorf("exit code = %d, want %d", got, exit.NoClone)
 			}
-			for _, want := range []string{path, `"repos"`, testConfigPath} {
+			for _, want := range []string{
+				path, "is a git clone but has no remote for owner/repo",
+				"Run: git -C " + path + " remote add upstream " + tt.wantURL,
+			} {
 				if !strings.Contains(err.Error(), want) {
 					t.Errorf("error = %q, want it to contain %q", err, want)
 				}
 			}
+			if strings.Contains(err.Error(), `"repos"`) {
+				t.Errorf("error = %q, should not mention the repos entry", err)
+			}
 		})
+	}
+}
+
+func TestResolveCurrentDirClone(t *testing.T) {
+	requireGit(t)
+	root := t.TempDir()
+	clone := cloneAt(t, root, "alpha", remote{"origin", "https://github.com/owner/repo.git"})
+	sub := filepath.Join(clone, "nested", "dir")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	toplevel, err := filepath.EvalSymlinks(clone)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	resolver := newResolver(config.Config{Roots: []string{t.TempDir()}})
+	resolver.WorkingDir = sub
+	got, warnings, err := resolver.Resolve(context.Background(), testRepo)
+	if err != nil {
+		t.Fatalf("Resolve() error: %v", err)
+	}
+	if got.Path != toplevel || got.Remote != "origin" {
+		t.Errorf("Resolve() = %+v, want path %q remote origin", got, toplevel)
+	}
+	if len(warnings) != 0 {
+		t.Errorf("warnings = %q, want none", warnings)
+	}
+}
+
+func TestResolveCurrentDirFallsBackToScan(t *testing.T) {
+	requireGit(t)
+	other := cloneAt(t, t.TempDir(), "fork", remote{"origin", "https://github.com/someone/other.git"})
+	root := t.TempDir()
+	wanted := cloneAt(t, root, "alpha", remote{"origin", "https://github.com/owner/repo.git"})
+
+	resolver := newResolver(config.Config{Roots: []string{root}})
+	resolver.WorkingDir = other
+	got, _, err := resolver.Resolve(context.Background(), testRepo)
+	if err != nil {
+		t.Fatalf("Resolve() error: %v", err)
+	}
+	if got.Path != wanted {
+		t.Errorf("Resolve() path = %q, want scanned clone %q", got.Path, wanted)
+	}
+}
+
+func TestResolveCurrentDirNoRemote(t *testing.T) {
+	requireGit(t)
+	clone := cloneAt(t, t.TempDir(), "fork", remote{"origin", "git@github.com:someone/other.git"})
+	toplevel, err := filepath.EvalSymlinks(clone)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	resolver := newResolver(config.Config{Roots: []string{t.TempDir()}})
+	resolver.WorkingDir = clone
+	_, _, err = resolver.Resolve(context.Background(), testRepo)
+	if err == nil {
+		t.Fatal("Resolve() = nil, want error")
+	}
+	if got := exit.Code(err); got != exit.NoClone {
+		t.Errorf("exit code = %d, want %d", got, exit.NoClone)
+	}
+	for _, want := range []string{
+		"no local clone found for owner/repo",
+		"If " + toplevel + " is a clone of a fork, run: git -C " + toplevel + " remote add upstream git@github.com:owner/repo.git",
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error = %q, want it to contain %q", err, want)
+		}
+	}
+}
+
+func TestResolveEmptyConfigSkipsCurrentDir(t *testing.T) {
+	requireGit(t)
+	clone := cloneAt(t, t.TempDir(), "alpha", remote{"origin", "https://github.com/owner/repo.git"})
+
+	resolver := newResolver(config.Config{})
+	resolver.WorkingDir = clone
+	_, _, err := resolver.Resolve(context.Background(), testRepo)
+	if err == nil {
+		t.Fatal("Resolve() = nil, want error")
+	}
+	if got := exit.Code(err); got != exit.NoClone {
+		t.Errorf("exit code = %d, want %d", got, exit.NoClone)
+	}
+	if !strings.Contains(err.Error(), "no local clone found") {
+		t.Errorf("error = %q, want no local clone found", err)
+	}
+}
+
+func TestResolveMappingWinsOverCurrentDir(t *testing.T) {
+	requireGit(t)
+	cwdClone := cloneAt(t, t.TempDir(), "alpha", remote{"origin", "https://github.com/owner/repo.git"})
+	explicit := cloneAt(t, t.TempDir(), "beta", remote{"origin", "git@github.com:owner/repo.git"})
+
+	cfg := config.Config{Repos: []config.Repo{{Repository: testRepo, Path: explicit}}}
+	resolver := newResolver(cfg)
+	resolver.WorkingDir = cwdClone
+	got, _, err := resolver.Resolve(context.Background(), testRepo)
+	if err != nil {
+		t.Fatalf("Resolve() error: %v", err)
+	}
+	if got.Path != explicit {
+		t.Errorf("Resolve() path = %q, want mapped clone %q", got.Path, explicit)
 	}
 }
 
@@ -302,7 +438,7 @@ func TestResolveNoClone(t *testing.T) {
 	if got := exit.Code(err); got != exit.NoClone {
 		t.Errorf("exit code = %d, want %d", got, exit.NoClone)
 	}
-	for _, want := range []string{"no local clone found", `"owner/repo"`, "[repos]", testConfigPath} {
+	for _, want := range []string{"no local clone found", `"owner/repo"`, "[repos]", testConfigPath, "fork clone works once it has a remote for the target"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error = %q, want it to contain %q", err, want)
 		}
@@ -395,6 +531,20 @@ func TestParseRemoteLine(t *testing.T) {
 		if name != tt.wantName || url != tt.wantURL || ok != tt.wantOK {
 			t.Errorf("parseRemoteLine(%q) = (%q, %q, %v), want (%q, %q, %v)",
 				tt.line, name, url, ok, tt.wantName, tt.wantURL, tt.wantOK)
+		}
+	}
+}
+
+func TestNoRemoteCommandQuotesPath(t *testing.T) {
+	tests := map[string]string{
+		"/home/me/code/repo": "git -C /home/me/code/repo remote add upstream https://github.com/owner/repo.git",
+		"/home/me/my code":   "git -C '/home/me/my code' remote add upstream https://github.com/owner/repo.git",
+		"/home/me/it's":      `git -C '/home/me/it'\''s' remote add upstream https://github.com/owner/repo.git`,
+	}
+	for path, want := range tests {
+		e := &noRemoteError{Path: path, Repository: testRepo}
+		if got := e.command(); got != want {
+			t.Errorf("command(%q) = %q, want %q", path, got, want)
 		}
 	}
 }
