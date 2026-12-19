@@ -55,4 +55,4 @@ jobs:
         with:
           version: v2.15.0
       - name: Changelog
-        run: npx --yes @nilambar/flatlog@3.1.0 validate
+        run: npx --yes @nilambar/flatlog@3.2.0 validate
