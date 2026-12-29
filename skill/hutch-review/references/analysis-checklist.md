@@ -20,8 +20,10 @@ instead of guessing.
 - **Claimed defects**: for a bug fix, confirm each defect by reading the code
   at `<base_ref>` before reviewing the fix. A defect that does not exist there
   is a false claim.
-- **Claims that need code to run**: mark them unverified and give the command
-  that would confirm them. Do not run it.
+- **Claims that need code to run**: settle them with an isolated snippet when
+  the safety rules allow one. Otherwise, including any claim about test
+  results, mark them unverified and give the command that would confirm them.
+  Do not run that command.
 - **Scope creep**: flag refactors, formatting sweeps, dependency bumps, or
   unrelated edits the issue did not call for.
 - **No linked issue**: do not invent requirements. Review against the stated
@@ -76,7 +78,8 @@ Severity is about impact, not effort.
 - Do not report on untouched lines unless the change breaks them. Sibling
   defects are the exception, in the maintainer notes only.
 - Verify before asserting. Try to settle a suspicion with `git grep`,
-  `git show`, and the base branch. What remains splits two ways:
+  `git show`, the base branch, and, where allowed, an isolated snippet. What
+  remains splits two ways:
   - **Unverified**: only the maintainer can confirm (behavior of repository
     code, a failure that may pre-exist on base). It goes in the maintainer
     notes, never in the review.

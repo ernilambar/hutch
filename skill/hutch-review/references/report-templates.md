@@ -108,6 +108,7 @@ maintainer notes template: the executive summary plus every finding.
 - **Local Tests**: not run (not performed by this flow)
 - **Existing Reviews**: who approved or requested changes, or "None"
 - **Coverage**: full diff / N of M files reviewed (list skipped paths)
+- **Snippets run**: each command, language version, and result, or "None"
 - **Issue Alignment**: fully solves / partially solves / does not solve
 - **Overall Verdict**: APPROVE / COMMENT / REQUEST CHANGES
 
@@ -128,7 +129,7 @@ maintainer notes template: the executive summary plus every finding.
 
 | Claim | How checked | Result |
 |-------|-------------|--------|
-| Claim from the issue or description | Code read, with `path/to/file.ext:line` or `path/to/file.ext:line (base)` | Confirmed / False / Unverified — command that would confirm it |
+| Claim from the issue or description | Code read, with `path/to/file.ext:line` or `path/to/file.ext:line (base)`, or isolated snippet | Confirmed / False / Unverified — command that would confirm it |
 
 ---
 
@@ -215,7 +216,7 @@ Verdict: APPROVE / COMMENT / REQUEST CHANGES — one-line reason.
 
 | Claim | How checked | Result |
 |-------|-------------|--------|
-| Claim from the issue or description | Code read, with `path/to/file.ext:line` or `path/to/file.ext:line (base)` | Confirmed / False / Unverified — command that would confirm it |
+| Claim from the issue or description | Code read, with `path/to/file.ext:line` or `path/to/file.ext:line (base)`, or isolated snippet | Confirmed / False / Unverified — command that would confirm it |
 
 ## 🔁 Sibling defects
 
@@ -233,6 +234,7 @@ For bug fixes only; follow-up work, not a demand on the contributor.
 ## Coverage
 
 - Tests not run — not performed by this flow.
+- Snippets run: each command, language version, and result.
 - Skipped paths, when the diff was triaged from the changed-file list.
 - Threads truncated, when `threads.md` says only the first page is included.
 
