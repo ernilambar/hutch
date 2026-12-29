@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -300,15 +301,23 @@ func threadsBody(discussion github.Discussion) string {
 	return b.String()
 }
 
-// conventionsBody renders conventions.md.
+// conventionsBody renders conventions.md, starting with an index of the
+// guides' headings by line number.
 func conventionsBody(conventions gitx.Conventions) string {
-	var b strings.Builder
-	b.WriteString("# Repository conventions (from the base branch)\n\n")
+	const title = "# Repository conventions (from the base branch)\n\n"
 	if len(conventions.Files) == 0 && len(conventions.Configs) == 0 {
-		b.WriteString("_No convention files found._\n")
-		return b.String()
+		return title + "_No convention files found._\n"
 	}
+	var b strings.Builder
+	var index []heading
 	for _, file := range conventions.Files {
+		line := strings.Count(b.String(), "\n") + 1
+		index = append(index, heading{line: line, text: file.Path})
+		for _, h := range headings(string(file.Content)) {
+			// The guide's content starts two lines below its title.
+			h.line += line + 1
+			index = append(index, h)
+		}
 		fmt.Fprintf(&b, "## %s\n\n", file.Path)
 		b.Write(file.Content)
 		if len(file.Content) > 0 && file.Content[len(file.Content)-1] != '\n' {
@@ -317,6 +326,7 @@ func conventionsBody(conventions gitx.Conventions) string {
 		b.WriteString("\n")
 	}
 	if len(conventions.Configs) > 0 {
+		index = append(index, heading{line: strings.Count(b.String(), "\n") + 1, text: "Tool configs"})
 		b.WriteString("## Tool configs\n\n")
 		b.WriteString("Read one with `git show <base_ref>:<path>` when the change touches what it governs.\n\n")
 		for _, path := range conventions.Configs {
@@ -324,7 +334,54 @@ func conventionsBody(conventions gitx.Conventions) string {
 		}
 		b.WriteString("\n")
 	}
-	return b.String()
+
+	const indexTitle = "## Index (line numbers in this file)\n\n"
+	// The index has one line per entry and a blank line after it.
+	offset := strings.Count(title+indexTitle, "\n") + len(index) + 1
+	var out strings.Builder
+	out.WriteString(title + indexTitle)
+	for _, h := range index {
+		fmt.Fprintf(&out, "%s- %d: %s\n", strings.Repeat("  ", h.level), h.line+offset, h.text)
+	}
+	out.WriteString("\n" + b.String())
+	return out.String()
+}
+
+// heading is a markdown heading and its 1-based line.
+type heading struct {
+	line  int
+	level int
+	text  string
+}
+
+var (
+	headingPattern = regexp.MustCompile(`^ {0,3}(#{1,6})[ \t]+(.*\S)`)
+	fencePattern   = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
+)
+
+// headings returns the "#" headings in content, skipping fenced code blocks.
+func headings(content string) []heading {
+	var found []heading
+	fence := ""
+	for i, line := range strings.Split(content, "\n") {
+		if match := fencePattern.FindStringSubmatch(line); match != nil {
+			marker, rest := match[1], match[2]
+			switch {
+			case fence == "":
+				fence = marker
+			case strings.HasPrefix(marker, fence) && strings.TrimSpace(rest) == "":
+				fence = ""
+			}
+			continue
+		}
+		if fence != "" {
+			continue
+		}
+		if match := headingPattern.FindStringSubmatch(line); match != nil {
+			found = append(found, heading{line: i + 1, level: len(match[1]), text: match[2]})
+		}
+	}
+	return found
 }
 
 // writeFilesList writes files.txt grouped by class.

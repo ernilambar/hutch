@@ -3,6 +3,7 @@
 ## X.X.X - YYYY-MM-DD
 - Added: Maintainer notes list validated claims and, for bug fixes, sibling defects outside the change.
 - Added: Re-review summaries name changed lockfiles, generated, and vendored files left out of `inter-diff.patch`.
+- Added: `conventions.md` starts with an index of guide headings by line number.
 - Changed: The review skill forbids running any code, including isolated snippets.
 - Changed: `ci.md` lists checks that are not passing in full and collapses passing checks by workflow.
 - Changed: `summary.md` includes the full head commit, base ref, merge base, and up to 40 changed files.

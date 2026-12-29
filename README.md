@@ -121,7 +121,7 @@ Written to `<data>/reviews/<owner>/<repo>/pr-<N>/<sha12>/`, with
 | `ci.md` | Checks that are not passing, with links; passing checks by workflow |
 | `issue-<owner>+<repo>-<n>.md` | Each linked issue with comments |
 | `threads.md` | Comments, reviews, inline threads |
-| `conventions.md` | Guides (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, PR template) from the base branch; tool configs by path |
+| `conventions.md` | Guides (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, PR template) from the base branch, with a heading index; tool configs by path |
 | `files.txt` | Changed files by class, with line counts |
 | `diff.patch` | Full diff, small pull requests only |
 | `manifests.patch` | Dependency manifest diffs, only when a manifest changed |

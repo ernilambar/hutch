@@ -1231,3 +1231,43 @@ func TestPathList(t *testing.T) {
 		t.Errorf("pathList() = %q, want a count of the rest", got)
 	}
 }
+
+func TestConventionsIndex(t *testing.T) {
+	agents := "# Agents\n\n## Setup\n\n```bash\n# a comment\n```\n\n" +
+		"````md\n```\n# nested\n```\n````\n\n~~~\n# tilde\n```\n# still tilde\n~~~\n\n## Style\r\n#not-a-heading"
+	body := conventionsBody(gitx.Conventions{
+		Files: []gitx.ConventionFile{
+			{Path: "AGENTS.md", Content: []byte(agents)},
+			{Path: "CONTRIBUTING.md", Content: []byte("Intro\n\n### Tests\n")},
+		},
+		Configs: []string{".editorconfig"},
+	})
+	if !strings.Contains(body, agents) {
+		t.Errorf("conventions.md changed the guide text:\n%s", body)
+	}
+
+	lines := strings.Split(body, "\n")
+	want := []struct{ entry, line string }{
+		{"AGENTS.md", "## AGENTS.md"},
+		{"Agents", "# Agents"},
+		{"Setup", "## Setup"},
+		{"Style", "## Style"},
+		{"CONTRIBUTING.md", "## CONTRIBUTING.md"},
+		{"Tests", "### Tests"},
+		{"Tool configs", "## Tool configs"},
+	}
+	const first = 4 // the index entries follow two headings and two blank lines
+	for i, w := range want {
+		number, text, _ := strings.Cut(strings.TrimLeft(lines[first+i], " -"), ": ")
+		n, err := strconv.Atoi(number)
+		if err != nil || text != w.entry {
+			t.Fatalf("index entry %d = %q, want %q", i, lines[first+i], w.entry)
+		}
+		if got := strings.TrimSpace(lines[n-1]); got != w.line {
+			t.Errorf("index sends %q to line %d = %q, want %q", w.entry, n, got, w.line)
+		}
+	}
+	if lines[first+len(want)] != "" {
+		t.Errorf("unexpected extra index entry %q", lines[first+len(want)])
+	}
+}
