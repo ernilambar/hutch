@@ -1,6 +1,8 @@
 # Changelog
 
 ## X.X.X - YYYY-MM-DD
+- Added: Maintainer notes list validated claims and, for bug fixes, sibling defects outside the change.
+- Changed: The review skill forbids running any code, including isolated snippets.
 - Fixed: Re-review `inter-diff.patch` covers only the pull request's files, not changes merged from base.
 
 ## 0.1.3 - 2026-12-17

@@ -12,9 +12,16 @@ instead of guessing.
   individually.
 - **Issue comments**: constraints, edge cases, and decisions agreed in the
   discussion count as requirements.
-- **Pull request claims**: verify every claim in the description ("adds
-  tests", "no breaking changes", "fixes X") against the diff. A false claim is
-  a finding.
+- **Claims**: list every claim in the linked issues and the description
+  ("adds tests", "no breaking changes", "fixes X"), including ones made in
+  plain prose, such as "all three tests fail without the fix". Verify each
+  against the code and record it under **Claims validated** in the maintainer
+  notes. A false claim in the description is a finding.
+- **Claimed defects**: for a bug fix, confirm each defect by reading the code
+  at `<base_ref>` before reviewing the fix. A defect that does not exist there
+  is a false claim.
+- **Claims that need code to run**: mark them unverified and give the command
+  that would confirm them. Do not run it.
 - **Scope creep**: flag refactors, formatting sweeps, dependency bumps, or
   unrelated edits the issue did not call for.
 - **No linked issue**: do not invent requirements. Review against the stated
@@ -24,6 +31,11 @@ instead of guessing.
 
 - **Logic and correctness**: control-flow bugs, off-by-one errors, inverted
   conditions, unhandled error paths, type mismatches, dead code.
+- **Sibling defects**: for a bug fix, name the defect pattern in one line
+  ("handles `->` but not `?->`"), then `git grep` for it at `<head>` outside
+  the changed files. Read each hit; a matching token alone is not a defect.
+  Siblings are follow-up work: record them in the maintainer notes, never in
+  the review.
 - **Compatibility**: breaking changes to public APIs, signatures, stored
   formats, config keys, or defaults. Use the blast-radius search at `<head>`.
 - **Data and migrations**: schema changes, migrations, reversibility, and
@@ -61,7 +73,8 @@ Severity is about impact, not effort.
   whole-file finding cites the path with no line.
 - Deleted or moved lines are cited at the base branch as
   `path/to/file.ext:line (base)`.
-- Do not report on untouched lines unless the change breaks them.
+- Do not report on untouched lines unless the change breaks them. Sibling
+  defects are the exception, in the maintainer notes only.
 - Verify before asserting. Try to settle a suspicion with `git grep`,
   `git show`, and the base branch. What remains splits two ways:
   - **Unverified**: only the maintainer can confirm (behavior of repository

@@ -34,6 +34,9 @@ linked issues, discussion, and repository conventions; you supply the judgment.
 - **Tests are not run.** This flow performs static review only: do not run
   project tests, linters, installs, or build scripts. State `Tests not run —
   not performed by this flow` in the maintainer notes.
+- **No code is run.** This includes isolated snippets and one-liners
+  (`php -r`, `node -e`, `python -c`), even on literal input you wrote yourself
+  or from a scratch directory. A claim that needs code to run is unverified.
 
 Allowed commands are read-only:
 
@@ -83,7 +86,9 @@ neither `review.md` nor `notes.md`.
    changes the signature, return type, or default behavior of, search the tree
    at `<head>`: `git grep -n "<symbol>" <head>`. A caller the change did not
    update is a finding; cite the caller's line.
-7. **Analyze** with `{{SKILL_DIR}}/references/analysis-checklist.md`.
+7. **Analyze** with `{{SKILL_DIR}}/references/analysis-checklist.md`. For a bug
+   fix, confirm each claimed defect at `<base_ref>` before reviewing the fix,
+   then search for sibling defects.
 8. **Write the paste-ready review** using `{{SKILL_DIR}}/references/report-templates.md`, then save it
    as `review.md` in the bundle. The file holds only that review, as
    "Content of `review.md`" in the templates defines.
@@ -104,7 +109,7 @@ neither `review.md` nor `notes.md`.
   `merge_base` in `meta.json` is the merge base commit when a direct
   `git diff <merge_base>..<head>` comparison is needed.
 - Do not report on lines the pull request did not touch unless the change
-  breaks them.
+  breaks them. Sibling defects are the exception, in the maintainer notes only.
 - Do not report a style rule the repository's own tooling does not enforce.
 
 ## Threads and discussion
