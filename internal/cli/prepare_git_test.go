@@ -146,16 +146,16 @@ func TestPrepareInterDiffSkipsBaseChanges(t *testing.T) {
 		return gitFixture(t, source, "rev-parse", "HEAD")
 	}
 
-	commit("fork point", map[string]string{"base.txt": "one\n", "old-name.txt": "alpha\nbeta\ngamma\n"})
+	commit("fork point", map[string]string{"base.txt": "one\n", "old-name.txt": "alpha\nbeta\ngamma\n", "yarn.lock": "one\n"})
 	gitFixture(t, source, "checkout", "-q", "-b", "feature")
-	previous := commit("first head", map[string]string{"pr.txt": "first\n", "dropped.txt": "dropped\n"})
+	previous := commit("first head", map[string]string{"pr.txt": "first\n", "dropped.txt": "dropped\n", "go.sum": "one\n", "composer.lock": "same\n"})
 	gitFixture(t, source, "checkout", "-q", "main")
-	commit("main moves on", map[string]string{"base.txt": "two\n"})
+	commit("main moves on", map[string]string{"base.txt": "two\n", "yarn.lock": "two\n"})
 	gitFixture(t, source, "checkout", "-q", "feature")
 	gitFixture(t, source, "merge", "-q", "--no-edit", "main")
 	gitFixture(t, source, "rm", "-q", "dropped.txt")
 	gitFixture(t, source, "mv", "old-name.txt", "new-name.txt")
-	head := commit("second head", map[string]string{"pr.txt": "second\n"})
+	head := commit("second head", map[string]string{"pr.txt": "second\n", "go.sum": "two\n"})
 	gitFixture(t, source, "push", "-q", remote, "main", "feature")
 	gitFixture(t, remote, "update-ref", "refs/pull/7/head", head)
 
@@ -194,7 +194,19 @@ func TestPrepareInterDiffSkipsBaseChanges(t *testing.T) {
 			t.Errorf("inter-diff.patch missing %q:\n%s", want, diff)
 		}
 	}
-	if strings.Contains(diff, "base.txt") {
-		t.Errorf("inter-diff.patch includes a change merged from base:\n%s", diff)
+	for _, unwanted := range []string{"base.txt", "yarn.lock", "go.sum"} {
+		if strings.Contains(diff, unwanted) {
+			t.Errorf("inter-diff.patch includes %q:\n%s", unwanted, diff)
+		}
+	}
+
+	// Only the lockfile the pull request changed since the previous head is
+	// named: composer.lock is unchanged and yarn.lock came from base.
+	summary, err := os.ReadFile(filepath.Join(prDir, head[:12], "summary.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "not in inter-diff.patch: `go.sum`\n"; !strings.Contains(string(summary), want) {
+		t.Errorf("summary.md missing %q:\n%s", want, summary)
 	}
 }

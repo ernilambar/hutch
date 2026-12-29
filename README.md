@@ -115,16 +115,16 @@ Written to `<data>/reviews/<owner>/<repo>/pr-<N>/<sha12>/`, with
 
 | File | Contents |
 | --- | --- |
-| `summary.md` | One-screen overview: state, CI, linked issues, size, reviews, unresolved threads |
+| `summary.md` | Overview: state, head and base commits, CI, linked issues, size, reviews, unresolved threads, changed files (up to 40) |
 | `meta.json` | Machine-readable state, head, base, merge base, clone path, re-review fields |
 | `pr.md` | Title, body, labels, mergeability, reviews |
-| `ci.md` | Required and all checks |
+| `ci.md` | Checks that are not passing, with links; passing checks by workflow |
 | `issue-<owner>+<repo>-<n>.md` | Each linked issue with comments |
 | `threads.md` | Comments, reviews, inline threads |
 | `conventions.md` | Guides (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, PR template) from the base branch; tool configs by path |
 | `files.txt` | Changed files by class, with line counts |
 | `diff.patch` | Full diff, small pull requests only |
-| `manifests.patch` | Dependency manifest diffs |
+| `manifests.patch` | Dependency manifest diffs, only when a manifest changed |
 | `inter-diff.patch` | Diff since the previous reviewed head, limited to the pull request's files |
 | `review.md` | Written by the agent; kept across rebuilds |
 | `notes.md` | Maintainer-only notes written by the agent; kept across rebuilds |

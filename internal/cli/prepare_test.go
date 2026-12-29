@@ -159,7 +159,7 @@ func TestPrepareWritesBundle(t *testing.T) {
 	}
 	for _, name := range []string{
 		"summary.md", "meta.json", "pr.md", "ci.md", "threads.md",
-		"conventions.md", "files.txt", "manifests.patch", "diff.patch",
+		"conventions.md", "files.txt", "diff.patch",
 	} {
 		if _, err := os.Stat(filepath.Join(want, name)); err != nil {
 			t.Errorf("missing %s: %v", name, err)
@@ -239,8 +239,8 @@ func TestPrepareDiffExcludesNonMeasuredFiles(t *testing.T) {
 			if tt.forbidSub != "" && strings.Contains(string(diff), tt.forbidSub) {
 				t.Errorf("diff.patch contains %q:\n%s", tt.forbidSub, diff)
 			}
-			if _, err := os.Stat(filepath.Join(dir, "manifests.patch")); err != nil {
-				t.Errorf("manifests.patch missing: %v", err)
+			if _, err := os.Stat(filepath.Join(dir, "manifests.patch")); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("manifests.patch exists without a manifest change: %v", err)
 			}
 		})
 	}

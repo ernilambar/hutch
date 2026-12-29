@@ -233,7 +233,7 @@ For bug fixes only; follow-up work, not a demand on the contributor.
 ## Coverage
 
 - Tests not run — not performed by this flow.
-- Skipped paths, when the diff was triaged from `files.txt`.
+- Skipped paths, when the diff was triaged from the changed-file list.
 - Threads truncated, when `threads.md` says only the first page is included.
 
 ## Other

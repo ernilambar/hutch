@@ -137,9 +137,10 @@ func prepare(ctx context.Context, opts Options, arg string, stderr io.Writer) (p
 	}
 	var notes []string
 	var interDiff []byte
+	var interDiffOmitted []string
 	noInterDiff := false
 	if hasPrevious {
-		interDiff, err = reReviewDiff(ctx, opts.Runner, clone.Path, refs, previousHead, files)
+		interDiff, interDiffOmitted, err = reReviewDiff(ctx, opts.Runner, clone.Path, refs, previousHead, files)
 		if err != nil {
 			if ctx.Err() != nil {
 				return prepared{}, err
@@ -179,19 +180,20 @@ func prepare(ctx context.Context, opts Options, arg string, stderr io.Writer) (p
 		Notes:             notes,
 	}
 	dir, err := bundle.Write(bundle.Input{
-		Model:          model,
-		Diff:           diff,
-		FullDiff:       size.FullDiff,
-		Manifests:      manifests,
-		BaseRef:        refs.Base,
-		BaseOID:        baseOID,
-		MergeBase:      mergeBase,
-		PreviousHead:   previousHead,
-		PreviousReview: previousReview,
-		InterDiff:      interDiff,
-		NoInterDiff:    noInterDiff,
-		DataRoot:       paths.Data,
-		Now:            opts.Now(),
+		Model:            model,
+		Diff:             diff,
+		FullDiff:         size.FullDiff,
+		Manifests:        manifests,
+		BaseRef:          refs.Base,
+		BaseOID:          baseOID,
+		MergeBase:        mergeBase,
+		PreviousHead:     previousHead,
+		PreviousReview:   previousReview,
+		InterDiff:        interDiff,
+		NoInterDiff:      noInterDiff,
+		InterDiffOmitted: interDiffOmitted,
+		DataRoot:         paths.Data,
+		Now:              opts.Now(),
 	})
 	if err != nil {
 		return prepared{}, err
@@ -213,17 +215,26 @@ func prepare(ctx context.Context, opts Options, arg string, stderr io.Writer) (p
 
 // reReviewDiff returns the diff from previousHead to the current head, limited
 // to files the pull request changes at either head. Including the previous
-// head keeps files that were since dropped from the pull request.
-func reReviewDiff(ctx context.Context, runner run.Runner, dir string, refs gitx.Refs, previousHead string, files []gitx.File) ([]byte, error) {
+// head keeps files that were since dropped from the pull request. It also
+// returns the changed paths left out of that diff by class.
+func reReviewDiff(ctx context.Context, runner run.Runner, dir string, refs gitx.Refs, previousHead string, files []gitx.File) (diff []byte, omitted []string, err error) {
 	previousFiles, err := gitx.Numstat(ctx, runner, dir, refs.Base, previousHead)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := gitx.Annotate(ctx, runner, dir, refs.Base, previousFiles); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	paths := bundle.DiffPaths(slices.Concat(files, previousFiles))
-	return gitx.InterDiff(ctx, runner, dir, previousHead, refs.Head, paths)
+	both := slices.Concat(files, previousFiles)
+	diff, err = gitx.InterDiff(ctx, runner, dir, previousHead, refs.Head, bundle.DiffPaths(both))
+	if err != nil {
+		return nil, nil, err
+	}
+	omitted, err = gitx.ChangedPaths(ctx, runner, dir, previousHead, refs.Head, bundle.OmittedPaths(both))
+	if err != nil {
+		return nil, nil, err
+	}
+	return diff, omitted, nil
 }
 
 // printWarnings writes non-fatal warnings to stderr.

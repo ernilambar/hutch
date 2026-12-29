@@ -144,6 +144,34 @@ func InterDiff(ctx context.Context, runner run.Runner, dir, old, next string, pa
 	return result.Stdout, nil
 }
 
+// ChangedPaths returns which of paths differ between two commits. A rename is
+// reported as both its old and new path.
+func ChangedPaths(ctx context.Context, runner run.Runner, dir, old, next string, paths []string) ([]string, error) {
+	if len(paths) == 0 {
+		return nil, nil
+	}
+	args := []string{
+		"diff", "--name-only", "-z", "--no-ext-diff", "--no-textconv",
+		"--no-renames", "--no-color", "--no-relative",
+		old + ".." + next, "--",
+	}
+	args = append(args, paths...)
+	result, err := runner.Run(ctx, dir, "git", args...)
+	if err != nil {
+		return nil, err
+	}
+	if result.ExitCode != 0 {
+		return nil, run.Fail("git", args, result)
+	}
+	var changed []string
+	for _, path := range strings.Split(string(result.Stdout), "\x00") {
+		if path != "" {
+			changed = append(changed, path)
+		}
+	}
+	return changed, nil
+}
+
 // Patch returns the diff between base and head for every path, or only for the
 // given paths. External diff drivers and text conversions are disabled.
 func Patch(ctx context.Context, runner run.Runner, dir, base, head string, paths ...string) ([]byte, error) {

@@ -46,7 +46,7 @@ var lockfiles = map[string]bool{
 	"yarn.lock":         true,
 }
 
-// Dependency manifest names, always written to manifests.patch.
+// Dependency manifest names, whose changes are written to manifests.patch.
 var manifests = map[string]bool{
 	"build.gradle":     true,
 	"build.gradle.kts": true,
@@ -174,8 +174,7 @@ type Size struct {
 func Measure(files []gitx.File) Size {
 	var size Size
 	for _, file := range files {
-		switch Classify(file) {
-		case Lockfile, Generated, Vendored:
+		if omitted(Classify(file)) {
 			continue
 		}
 		size.Files++
@@ -190,6 +189,23 @@ func Measure(files []gitx.File) Size {
 // Lockfiles, generated and vendored files are excluded. A renamed file
 // contributes both its old and new paths.
 func DiffPaths(files []gitx.File) []string {
+	return selectPaths(files, func(class Class) bool { return !omitted(class) })
+}
+
+// OmittedPaths returns the paths DiffPaths leaves out.
+func OmittedPaths(files []gitx.File) []string {
+	return selectPaths(files, omitted)
+}
+
+// omitted reports whether files of a class are left out of the size measure
+// and the full diff.
+func omitted(class Class) bool {
+	return class == Lockfile || class == Generated || class == Vendored
+}
+
+// selectPaths returns the deduplicated old and new paths of the files whose
+// class is wanted.
+func selectPaths(files []gitx.File, want func(Class) bool) []string {
 	var paths []string
 	seen := map[string]bool{}
 	add := func(path string) {
@@ -200,12 +216,10 @@ func DiffPaths(files []gitx.File) []string {
 		paths = append(paths, path)
 	}
 	for _, file := range files {
-		switch Classify(file) {
-		case Lockfile, Generated, Vendored:
-			continue
+		if want(Classify(file)) {
+			add(file.OldPath)
+			add(file.Path)
 		}
-		add(file.OldPath)
-		add(file.Path)
 	}
 	return paths
 }
@@ -213,20 +227,5 @@ func DiffPaths(files []gitx.File) []string {
 // Manifests returns the paths of the dependency manifests in files. A renamed
 // manifest contributes both its old and new paths so its diff is included.
 func Manifests(files []gitx.File) []string {
-	var paths []string
-	seen := map[string]bool{}
-	add := func(path string) {
-		if path == "" || seen[path] {
-			return
-		}
-		seen[path] = true
-		paths = append(paths, path)
-	}
-	for _, file := range files {
-		if Classify(file) == Manifest {
-			add(file.OldPath)
-			add(file.Path)
-		}
-	}
-	return paths
+	return selectPaths(files, func(class Class) bool { return class == Manifest })
 }

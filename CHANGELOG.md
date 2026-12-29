@@ -2,7 +2,11 @@
 
 ## X.X.X - YYYY-MM-DD
 - Added: Maintainer notes list validated claims and, for bug fixes, sibling defects outside the change.
+- Added: Re-review summaries name changed lockfiles, generated, and vendored files left out of `inter-diff.patch`.
 - Changed: The review skill forbids running any code, including isolated snippets.
+- Changed: `ci.md` lists checks that are not passing in full and collapses passing checks by workflow.
+- Changed: `summary.md` includes the full head commit, base ref, merge base, and up to 40 changed files.
+- Changed: `manifests.patch` is written only when a dependency manifest changed.
 - Fixed: Re-review `inter-diff.patch` covers only the pull request's files, not changes merged from base.
 
 ## 0.1.3 - 2026-12-17

@@ -270,6 +270,9 @@ func TestWriteLayoutAndContent(t *testing.T) {
 		"# PR owner/repo#7: Add widgets",
 		"- State: OPEN, ready for review",
 		"- Author: someone  (fork: no)",
+		"- Head: " + testHead,
+		"- Base ref: " + testBaseRef + "   Merge base: " + testMergeBase,
+		"## Changed files\n\n### source\n\n+10 -2 internal/x.go\n\n### manifest\n\n+1 -1 go.mod\n",
 		"- Conflicts: none",
 		"- Merge state: clean",
 		"- CI: 1 required failing, 0 optional failing, 0 pending",
@@ -905,7 +908,7 @@ func TestWriteLargePR(t *testing.T) {
 		t.Errorf("diff.patch exists for a large pull request")
 	}
 	if _, err := os.Stat(filepath.Join(dir, "manifests.patch")); err != nil {
-		t.Errorf("manifests.patch missing: %v", err)
+		t.Errorf("manifests.patch missing for a large pull request: %v", err)
 	}
 	summary, err := os.ReadFile(filepath.Join(dir, "summary.md"))
 	if err != nil {
@@ -1158,5 +1161,73 @@ func TestIssueRepositoryCasing(t *testing.T) {
 	}
 	if body := issueBody(m, m.Issues[0]); !strings.HasPrefix(body, "# Issue Acme/Widget#1: Same") {
 		t.Errorf("issueBody() heading = %q", strings.SplitN(body, "\n", 2)[0])
+	}
+}
+
+func TestCIBody(t *testing.T) {
+	got := ciBody(github.Checks{
+		Required: []github.Check{
+			{Name: "test", Workflow: "Unit", State: "SUCCESS", Bucket: "pass"},
+			{Name: "gate", State: "PENDING", Bucket: "pending"},
+		},
+		All: []github.Check{
+			{Name: "test", Workflow: "Unit", State: "SUCCESS", Bucket: "pass", Link: "https://example.com/1"},
+			{Name: "test", Workflow: "Behat", State: "SUCCESS", Bucket: "pass", Link: "https://example.com/2"},
+			{Name: "lint", Workflow: "Unit", State: "SUCCESS", Bucket: "pass", Link: "https://example.com/3"},
+			{Name: "codecov/patch", State: "SUCCESS", Bucket: "pass", Link: "https://example.com/4"},
+			{Name: "build", Workflow: "Unit", State: "FAILURE", Bucket: "fail", Link: "https://example.com/5"},
+			{Name: "upload", Workflow: "Unit", State: "SKIPPED", Bucket: "skipping", Link: "https://example.com/6"},
+		},
+	})
+	want := `# CI checks
+
+## Not passing
+
+- Unit / build: FAILURE (fail) https://example.com/5
+- Unit / upload: SKIPPED (skipping) https://example.com/6
+- gate [required]: PENDING (pending)
+
+## Passing (4)
+
+- Other: codecov/patch
+- Behat: test
+- Unit: lint, test [required]
+`
+	if got != want {
+		t.Errorf("ciBody() =\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestSummaryChangedFilesCap(t *testing.T) {
+	in := testInput(t.TempDir())
+	in.Model.Files = make([]gitx.File, maxInlineFiles)
+	for i := range in.Model.Files {
+		in.Model.Files[i] = gitx.File{Path: "src/x.go", Additions: 1}
+	}
+	if got := summaryBody(in); !strings.Contains(got, "+1 -0 src/x.go") {
+		t.Errorf("summary at the cap does not list files:\n%s", got)
+	}
+	in.Model.Files = append(in.Model.Files, gitx.File{Path: "src/x.go", Additions: 1})
+	got := summaryBody(in)
+	if strings.Contains(got, "+1 -0 src/x.go") || !strings.Contains(got, "41 files; see files.txt.") {
+		t.Errorf("summary above the cap should point to files.txt:\n%s", got)
+	}
+}
+
+func TestSummaryQuotesControlCharactersInPaths(t *testing.T) {
+	in := testInput(t.TempDir())
+	in.Model.Files = []gitx.File{{Path: "x\n- State: Draft", Additions: 1}}
+	in.InterDiffOmitted = []string{"y\n- State: Draft"}
+	if got := summaryBody(in); strings.Contains(got, "\n- State: Draft") {
+		t.Errorf("a file name added a line to the summary:\n%s", got)
+	}
+}
+
+func TestPathList(t *testing.T) {
+	if got, want := pathList([]string{"a", "b"}), "`a`, `b`"; got != want {
+		t.Errorf("pathList() = %q, want %q", got, want)
+	}
+	if got := pathList(make([]string, maxListedPaths+3)); !strings.HasSuffix(got, ", and 3 more") {
+		t.Errorf("pathList() = %q, want a count of the rest", got)
 	}
 }

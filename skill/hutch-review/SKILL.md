@@ -61,26 +61,32 @@ neither `review.md` nor `notes.md`.
    path it prints.
 2. **Read `summary.md` first.** It is the one-screen overview: state, author,
    base and head, mergeability, CI, linked issues, size, existing reviews,
-   unresolved threads, and the local clone.
-3. **Gate on `meta.json`.**
-   - `state` is not `OPEN`: stop and report that the pull request is closed or
-     merged; nothing was reviewed.
-   - `draft` is true: continue, but the verdict is always **COMMENT**.
-4. **Work in the local clone.** `meta.json` gives its absolute path as
-   `clone_path`; the printed prompt does not include it. Run git commands with
-   `git -C <clone_path>` or change directory there. Use the head commit
-   (`head`) as `<head>` for every code lookup, never `HEAD` or a branch name.
-   Use the fetched base ref (`base_ref`) as `<base_ref>`; never resolve the
-   bare branch name in `base`.
+   unresolved threads, the local clone, and the changed files (up to 40).
+   `meta.json` holds the same state and commits in machine-readable form; read
+   it only when `summary.md` lacks a value.
+3. **Gate on the `State` line.**
+   - Neither open nor draft: stop and report that the pull request is closed
+     or merged; nothing was reviewed.
+   - Draft: continue, but the verdict is always **COMMENT**.
+4. **Work in the local clone.** The `Local clone` line gives its absolute path
+   as `<clone_path>`; the printed prompt does not include it. Run git commands
+   with `git -C <clone_path>` or change directory there. Use the full commit on
+   the `Head` line as `<head>` for every code lookup, never `HEAD` or a branch
+   name. Use the `Base ref` line as `<base_ref>`; never resolve the bare branch
+   name.
 5. **Read the bundle files you need**: `pr.md`, `ci.md`,
    `issue-<owner>+<repo>-<n>.md`, `threads.md`, `conventions.md`
-   (base-branch guidance), `files.txt`, `diff.patch`, `manifests.patch`. If
-   `diff.patch` is absent the change was large: triage from `files.txt`, then
-   use `git diff <base_ref>...<head> -- <path>` per file.
-   If `meta.json` says `re_review: true`, read `previous_review` and
-   `inter-diff.patch` when present (`summary.md` notes when it could not be
-   built), and do not re-raise settled points on unchanged code. Read
-   `notes.md` beside `previous_review` when present, and recheck its
+   (base-branch guidance), `diff.patch`, `manifests.patch`. Read `files.txt`
+   only when `summary.md` points to it. An absent `manifests.patch` means no
+   dependency manifest changed. If `diff.patch` is absent the change was
+   large: triage from the changed-file list, then use
+   `git diff <base_ref>...<head> -- <path>` per file.
+   If the `Re-review` line says yes, read the previous review it names (the
+   path is relative to the bundle) and `inter-diff.patch` when present
+   (`summary.md` notes when it could not be built), and do not re-raise settled
+   points on unchanged code. When `summary.md` names files changed since the
+   previous head but not in `inter-diff.patch`, treat them as changed. Read
+   `notes.md` beside the previous review when present, and recheck its
    unverified items against the new head.
 6. **Blast radius.** For every symbol the pull request renames, removes, or
    changes the signature, return type, or default behavior of, search the tree
@@ -106,7 +112,7 @@ neither `review.md` nor `notes.md`.
   derive line numbers from diff hunk headers.
 - A line that exists only at the base branch is cited as
   `path/to/file.ext:line (base)`; verify it with `git show <base_ref>:<path>`.
-  `merge_base` in `meta.json` is the merge base commit when a direct
+  `Merge base` in `summary.md` is the merge base commit when a direct
   `git diff <merge_base>..<head>` comparison is needed.
 - Do not report on lines the pull request did not touch unless the change
   breaks them. Sibling defects are the exception, in the maintainer notes only.
@@ -137,7 +143,7 @@ Evaluate top to bottom; the first matching row wins.
 
 | Condition | Verdict |
 | :--- | :--- |
-| `meta.json` says `draft: true` | **COMMENT** |
+| The `State` line says draft | **COMMENT** |
 | Any Critical finding, failing required CI, or a stated requirement of a linked issue unmet | **REQUEST CHANGES** |
 | The change is only a partial solution: a stated requirement is unmet | **REQUEST CHANGES** |
 | Partially solves the issue with no stated requirement unmet (extra scope, incomplete polish, open questions) | **COMMENT** |

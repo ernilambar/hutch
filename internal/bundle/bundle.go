@@ -26,8 +26,8 @@ type Input struct {
 	Diff []byte
 	// FullDiff reports whether the pull request is small enough for diff.patch.
 	FullDiff bool
-	// Manifests is the patch limited to dependency manifests. It is always
-	// written, even when empty.
+	// Manifests is the patch limited to dependency manifests. It is written
+	// only when a manifest changed.
 	Manifests []byte
 	// BaseRef is the fetched base ref, for example refs/.../base/main.
 	BaseRef string
@@ -44,8 +44,11 @@ type Input struct {
 	// NoInterDiff reports that the inter-diff could not be built, so
 	// inter-diff.patch is not written.
 	NoInterDiff bool
-	DataRoot    string
-	Now         time.Time
+	// InterDiffOmitted are the lockfiles, generated and vendored files that
+	// changed since PreviousHead but are left out of InterDiff.
+	InterDiffOmitted []string
+	DataRoot         string
+	Now              time.Time
 }
 
 // Meta is meta.json.

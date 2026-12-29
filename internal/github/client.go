@@ -86,6 +86,8 @@ type Check struct {
 	State  string `json:"state"`
 	Bucket string `json:"bucket"`
 	Link   string `json:"link"`
+	// Workflow is the GitHub Actions workflow name, empty for other checks.
+	Workflow string `json:"workflow"`
 }
 
 // Checks holds the required and all CI checks.
@@ -96,7 +98,7 @@ type Checks struct {
 
 const (
 	prFields    = "title,body,author,state,isDraft,url,mergeable,mergeStateStatus,reviewDecision,baseRefName,headRefName,headRefOid,additions,deletions,changedFiles,closingIssuesReferences,latestReviews,labels,isCrossRepository"
-	checkFields = "name,state,bucket,link"
+	checkFields = "name,state,bucket,link,workflow"
 )
 
 // RepositoryDisplay returns the repository name with GitHub's casing parsed
