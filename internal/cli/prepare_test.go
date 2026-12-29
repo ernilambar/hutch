@@ -30,7 +30,7 @@ type scriptedRunner struct {
 	headOID            string
 	numstat            string
 	catFileMissingHead string
-	// failDiffFrom makes a diff starting at this commit fail like a missing
+	// failDiffFrom makes every diff involving this commit fail like a missing
 	// object.
 	failDiffFrom string
 	calls        []string
@@ -95,11 +95,11 @@ func (s *scriptedRunner) Run(_ context.Context, _, name string, args ...string) 
 	case name == "git" && args[0] == "ls-tree":
 		return run.Result{}, nil
 	case name == "git" && args[0] == "diff":
+		if s.failDiffFrom != "" && strings.Contains(joined, s.failDiffFrom) {
+			return run.Result{ExitCode: 128, Stderr: []byte("fatal: bad object " + s.failDiffFrom + "\n")}, nil
+		}
 		if len(args) > 1 && args[1] == "--numstat" {
 			return run.Result{Stdout: []byte(s.numstat)}, nil
-		}
-		if s.failDiffFrom != "" && strings.Contains(joined, s.failDiffFrom+"..") {
-			return run.Result{ExitCode: 128, Stderr: []byte("fatal: bad object " + s.failDiffFrom + "\n")}, nil
 		}
 		return run.Result{Stdout: []byte("diff-args: " + joined + "\n")}, nil
 	}
@@ -316,7 +316,7 @@ func TestPrepareNotesMovedHead(t *testing.T) {
 func TestPrepareReReview(t *testing.T) {
 	prevHead := strings.Repeat("a", 40)
 	prevKey := prevHead[:12]
-	opts, home := prepareOptions(t, &scriptedRunner{pr: metadataJSON("OPEN")})
+	opts, home := prepareOptions(t, &scriptedRunner{pr: metadataJSON("OPEN"), numstat: "1\t0\ta.txt\x00"})
 	prevDir := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7", prevKey)
 	if err := os.MkdirAll(prevDir, 0o755); err != nil {
 		t.Fatal(err)

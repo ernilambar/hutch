@@ -125,7 +125,7 @@ Written to `<data>/reviews/<owner>/<repo>/pr-<N>/<sha12>/`, with
 | `files.txt` | Changed files by class, with line counts |
 | `diff.patch` | Full diff, small pull requests only |
 | `manifests.patch` | Dependency manifest diffs |
-| `inter-diff.patch` | Diff since the previous reviewed head |
+| `inter-diff.patch` | Diff since the previous reviewed head, limited to the pull request's files |
 | `review.md` | Written by the agent; kept across rebuilds |
 | `notes.md` | Maintainer-only notes written by the agent; kept across rebuilds |
 

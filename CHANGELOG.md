@@ -1,5 +1,8 @@
 # Changelog
 
+## X.X.X - YYYY-MM-DD
+- Fixed: Re-review `inter-diff.patch` covers only the pull request's files, not changes merged from base.
+
 ## 0.1.3 - 2026-12-17
 - Added: The `prune` command removes bundles unchanged for longer than `--older-than`, with their refs.
 - Changed: `conventions.md` includes prose guides in full and lists tool configs by path only.

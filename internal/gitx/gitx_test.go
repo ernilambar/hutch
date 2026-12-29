@@ -186,11 +186,13 @@ func TestInterDiff(t *testing.T) {
 	requireGit(t)
 	dir := newRepo(t)
 	writeFile(t, dir, "a.txt", []byte("one\n"))
+	writeFile(t, dir, "other.txt", []byte("one\n"))
 	old := commitAll(t, dir, "old")
 	writeFile(t, dir, "a.txt", []byte("two\n"))
+	writeFile(t, dir, "other.txt", []byte("two\n"))
 	newHead := commitAll(t, dir, "new")
 
-	diff, err := InterDiff(context.Background(), run.Exec{}, dir, old, newHead)
+	diff, err := InterDiff(context.Background(), run.Exec{}, dir, old, newHead, []string{"a.txt"})
 	if err != nil {
 		t.Fatalf("InterDiff() error: %v", err)
 	}
@@ -198,6 +200,17 @@ func TestInterDiff(t *testing.T) {
 		if !strings.Contains(string(diff), want) {
 			t.Errorf("InterDiff() missing %q:\n%s", want, diff)
 		}
+	}
+	if strings.Contains(string(diff), "other.txt") {
+		t.Errorf("InterDiff() includes a path outside the limit:\n%s", diff)
+	}
+
+	diff, err = InterDiff(context.Background(), run.Exec{}, dir, old, newHead, nil)
+	if err != nil {
+		t.Fatalf("InterDiff() without paths error: %v", err)
+	}
+	if len(diff) != 0 {
+		t.Errorf("InterDiff() without paths = %q, want empty", diff)
 	}
 }
 

@@ -125,3 +125,76 @@ func TestPrepareMetaBaseRefsFromGit(t *testing.T) {
 		t.Errorf("head, base = %q, %q, want %q, main", meta.Head, meta.Base, head)
 	}
 }
+
+func TestPrepareInterDiffSkipsBaseChanges(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	gitFixture(t, t.TempDir(), "init", "--bare", "-q", "-b", "main", remote)
+	source := t.TempDir()
+	gitFixture(t, source, "init", "-q", "-b", "main")
+	commit := func(message string, files map[string]string) string {
+		t.Helper()
+		for name, content := range files {
+			if err := os.WriteFile(filepath.Join(source, name), []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		gitFixture(t, source, "add", "-A")
+		gitFixture(t, source, "commit", "-q", "-m", message)
+		return gitFixture(t, source, "rev-parse", "HEAD")
+	}
+
+	commit("fork point", map[string]string{"base.txt": "one\n", "old-name.txt": "alpha\nbeta\ngamma\n"})
+	gitFixture(t, source, "checkout", "-q", "-b", "feature")
+	previous := commit("first head", map[string]string{"pr.txt": "first\n", "dropped.txt": "dropped\n"})
+	gitFixture(t, source, "checkout", "-q", "main")
+	commit("main moves on", map[string]string{"base.txt": "two\n"})
+	gitFixture(t, source, "checkout", "-q", "feature")
+	gitFixture(t, source, "merge", "-q", "--no-edit", "main")
+	gitFixture(t, source, "rm", "-q", "dropped.txt")
+	gitFixture(t, source, "mv", "old-name.txt", "new-name.txt")
+	head := commit("second head", map[string]string{"pr.txt": "second\n"})
+	gitFixture(t, source, "push", "-q", remote, "main", "feature")
+	gitFixture(t, remote, "update-ref", "refs/pull/7/head", head)
+
+	cloneParent := t.TempDir()
+	clone := filepath.Join(cloneParent, "clone")
+	gitFixture(t, cloneParent, "clone", "-q", remote, clone)
+
+	runner := realGitRunner{gh: &scriptedRunner{pr: metadataJSONFor("main", head, "OPEN"), headOID: head}}
+	opts, home := prepareOptions(t, runner)
+	config := "[repos]\n\"owner/repo\" = \"" + clone + "\"\n"
+	if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	prDir := filepath.Join(home, "data", "reviews", "owner", "repo", "pr-7")
+	previousDir := filepath.Join(prDir, previous[:12])
+	if err := os.MkdirAll(previousDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{"review.md": "old review\n", "meta.json": `{"head":"` + previous + `"}`} {
+		if err := os.WriteFile(filepath.Join(previousDir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var stdout, stderr bytes.Buffer
+	if err := Run(context.Background(), "test", []string{"--build-dir", "owner/repo#7"}, &stdout, &stderr, opts); err != nil {
+		t.Fatalf("Run() error: %v; stderr: %s", err, stderr.String())
+	}
+	content, err := os.ReadFile(filepath.Join(prDir, head[:12], "inter-diff.patch"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	diff := string(content)
+	for _, want := range []string{"-first", "+second", "a/dropped.txt", "rename from old-name.txt", "rename to new-name.txt"} {
+		if !strings.Contains(diff, want) {
+			t.Errorf("inter-diff.patch missing %q:\n%s", want, diff)
+		}
+	}
+	if strings.Contains(diff, "base.txt") {
+		t.Errorf("inter-diff.patch includes a change merged from base:\n%s", diff)
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 
 	"github.com/ernilambar/hutch/internal/app"
@@ -15,6 +16,7 @@ import (
 	"github.com/ernilambar/hutch/internal/gitx"
 	"github.com/ernilambar/hutch/internal/ref"
 	"github.com/ernilambar/hutch/internal/repo"
+	"github.com/ernilambar/hutch/internal/run"
 )
 
 // prepared is the outcome of a prepare run.
@@ -137,7 +139,7 @@ func prepare(ctx context.Context, opts Options, arg string, stderr io.Writer) (p
 	var interDiff []byte
 	noInterDiff := false
 	if hasPrevious {
-		interDiff, err = gitx.InterDiff(ctx, opts.Runner, clone.Path, previousHead, refs.Head)
+		interDiff, err = reReviewDiff(ctx, opts.Runner, clone.Path, refs, previousHead, files)
 		if err != nil {
 			if ctx.Err() != nil {
 				return prepared{}, err
@@ -207,6 +209,21 @@ func prepare(ctx context.Context, opts Options, arg string, stderr io.Writer) (p
 		}
 	}
 	return prepared{Bundle: dir, DataRoot: paths.Data, RepositoryDisplay: displayRepository}, nil
+}
+
+// reReviewDiff returns the diff from previousHead to the current head, limited
+// to files the pull request changes at either head. Including the previous
+// head keeps files that were since dropped from the pull request.
+func reReviewDiff(ctx context.Context, runner run.Runner, dir string, refs gitx.Refs, previousHead string, files []gitx.File) ([]byte, error) {
+	previousFiles, err := gitx.Numstat(ctx, runner, dir, refs.Base, previousHead)
+	if err != nil {
+		return nil, err
+	}
+	if err := gitx.Annotate(ctx, runner, dir, refs.Base, previousFiles); err != nil {
+		return nil, err
+	}
+	paths := bundle.DiffPaths(slices.Concat(files, previousFiles))
+	return gitx.InterDiff(ctx, runner, dir, previousHead, refs.Head, paths)
 }
 
 // printWarnings writes non-fatal warnings to stderr.
