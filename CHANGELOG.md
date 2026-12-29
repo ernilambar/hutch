@@ -1,6 +1,6 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
+## 0.1.4 - 2026-12-29
 - Added: Maintainer notes list validated claims and, for bug fixes, sibling defects outside the change.
 - Added: Re-review summaries name changed lockfiles, generated, and vendored files left out of `inter-diff.patch`.
 - Added: `conventions.md` starts with an index of guide headings by line number.
