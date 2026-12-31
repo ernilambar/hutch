@@ -29,7 +29,7 @@ gofmt -l .
 make lint
 make test
 make build
-npx @nilambar/flatlog validate
+npx @nilambar/flatlog@3.3.0 validate
 ```
 
 ## Manual testing
@@ -47,21 +47,21 @@ make build
 
 ## Changelog
 
-Add entries with `npx @nilambar/flatlog`; do not hand-edit the format.
+Add entries with `npx @nilambar/flatlog@3.3.0`; do not hand-edit the format.
 Bullets start with `Added:`, `Changed:`, or `Fixed:` followed by a capitalized
-word; wrap lowercase names in backticks. `npx @nilambar/flatlog validate` must
+word; wrap lowercase names in backticks. `npx @nilambar/flatlog@3.3.0 validate` must
 pass before merge.
 
 ## Releasing
 
 1. Bump `version` in `cmd/hutch/main.go`.
 2. Promote the unreleased block with
-   `npx @nilambar/flatlog release <version>`.
-3. Run the full checks above, using `npx @nilambar/flatlog validate <version>`.
+   `npx @nilambar/flatlog@3.3.0 release <version>`.
+3. Run the full checks above, using `npx @nilambar/flatlog@3.3.0 validate <version>`.
 4. A maintainer commits the version and changelog changes, pushes `main`,
    creates an annotated tag `v<version>`, and pushes the tag. The release
    workflow builds binaries and publishes the release.
-5. Run `npx @nilambar/flatlog next` only when there is no unreleased block and
+5. Run `npx @nilambar/flatlog@3.3.0 next` only when there is no unreleased block and
    new entries need to be added (for example, after the release is tagged and
    published). An unreleased block, even an empty one, makes
    `validate <version>` fail.
