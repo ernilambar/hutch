@@ -3,11 +3,10 @@
 Turn a GitHub pull request into a local review bundle and an agent-ready
 prompt.
 
-[![Latest release](https://img.shields.io/github/v/release/ernilambar/hutch?style=flat&logo=github&label=release&color=007ec6)](https://github.com/ernilambar/hutch/releases/latest)
-[![CI](https://img.shields.io/github/actions/workflow/status/ernilambar/hutch/ci.yml?branch=main&style=flat&logo=github&label=CI)](https://github.com/ernilambar/hutch/actions/workflows/ci.yml)
-[![macOS 15 or later, Apple Silicon](https://img.shields.io/badge/macOS%2015%2B-Apple%20Silicon-007ec6?style=flat&logo=apple)](#requirements)
-[![Linux x86_64 and arm64](https://img.shields.io/badge/Linux-x86__64%20%7C%20arm64-007ec6?style=flat&logo=linux&logoColor=white)](#requirements)
-[![License](https://img.shields.io/github/license/ernilambar/hutch?style=flat&label=License&color=007ec6)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/ernilambar/hutch?label=release&color=blue)](https://github.com/ernilambar/hutch/releases/latest)
+[![CI status](https://img.shields.io/github/actions/workflow/status/ernilambar/hutch/ci.yml?branch=main&label=CI)](https://github.com/ernilambar/hutch/actions/workflows/ci.yml)
+[![Supported platforms](https://img.shields.io/badge/platform-macOS%2015%2B%20%7C%20Linux-blue)](#requirements)
+[![License](https://img.shields.io/github/license/ernilambar/hutch?label=license&color=blue)](LICENSE)
 
 Hutch does the mechanical work: it finds your local clone, fetches the pull
 request without touching the working tree, and collects metadata, CI, linked
