@@ -112,21 +112,21 @@ and skill directories and exits 2 on any failure.
 Written to `<data>/reviews/<owner>/<repo>/pr-<N>/<sha12>/`, with
 `pr-<N>/latest` pointing at the newest:
 
-| File | Contents |
-| --- | --- |
-| `summary.md` | Overview: state, head and base commits, CI, linked issues, size, reviews, unresolved threads, changed files (up to 40) |
-| `meta.json` | Machine-readable state, head, base, merge base, clone path, re-review fields |
-| `pr.md` | Title, body, labels, mergeability, reviews |
-| `ci.md` | Checks that are not passing, with links; passing checks by workflow |
-| `issue-<owner>+<repo>-<n>.md` | Each linked issue with comments |
-| `threads.md` | Comments, reviews, inline threads |
-| `conventions.md` | Guides (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, PR template) from the base branch, with a heading index; tool configs by path |
-| `files.txt` | Changed files by class, with line counts |
-| `diff.patch` | Full diff, small pull requests only |
-| `manifests.patch` | Dependency manifest diffs, only when a manifest changed |
-| `inter-diff.patch` | Diff since the previous reviewed head, limited to the pull request's files |
-| `review.md` | Written by the agent; kept across rebuilds |
-| `notes.md` | Maintainer-only notes written by the agent; kept across rebuilds |
+| File                          | Contents                                                                                                                           |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `summary.md`                  | Overview: state, head and base commits, CI, linked issues, size, reviews, unresolved threads, changed files (up to 40)             |
+| `meta.json`                   | Machine-readable state, head, base, merge base, clone path, re-review fields                                                       |
+| `pr.md`                       | Title, body, labels, mergeability, reviews                                                                                         |
+| `ci.md`                       | Checks that are not passing, with links; passing checks by workflow                                                                |
+| `issue-<owner>+<repo>-<n>.md` | Each linked issue with comments                                                                                                    |
+| `threads.md`                  | Comments, reviews, inline threads                                                                                                  |
+| `conventions.md`              | Guides (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, PR template) from the base branch, with a heading index; tool configs by path |
+| `files.txt`                   | Changed files by class, with line counts                                                                                           |
+| `diff.patch`                  | Full diff, small pull requests only                                                                                                |
+| `manifests.patch`             | Dependency manifest diffs, only when a manifest changed                                                                            |
+| `inter-diff.patch`            | Diff since the previous reviewed head, limited to the pull request's files                                                         |
+| `review.md`                   | Written by the agent; kept across rebuilds                                                                                         |
+| `notes.md`                    | Maintainer-only notes written by the agent; kept across rebuilds                                                                   |
 
 Each run rebuilds the bundle atomically, carrying over `review.md` and
 `notes.md`. It then prunes that pull request: the newest five bundles, the
@@ -156,14 +156,14 @@ patches and `meta.json` are covered by the skill's untrusted-data rule.
 
 ## Exit codes
 
-| Code | Meaning |
-| --- | --- |
-| 0 | Success |
-| 1 | Invalid arguments, ref, or local state (including shallow clone) |
-| 2 | `gh`/`git` missing, outdated, or unauthenticated; `doctor` check failed |
-| 3 | Pull request merged or closed; nothing written |
-| 4 | No local clone found |
-| 5 | Unexpected `gh`, `git`, or filesystem failure |
+| Code | Meaning                                                                 |
+| ---- | ----------------------------------------------------------------------- |
+| 0    | Success                                                                 |
+| 1    | Invalid arguments, ref, or local state (including shallow clone)        |
+| 2    | `gh`/`git` missing, outdated, or unauthenticated; `doctor` check failed |
+| 3    | Pull request merged or closed; nothing written                          |
+| 4    | No local clone found                                                    |
+| 5    | Unexpected `gh`, `git`, or filesystem failure                           |
 
 Messages go to stderr; `--build-dir` and `--bundle-dir` print only the folder
 on stdout.

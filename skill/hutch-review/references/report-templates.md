@@ -104,7 +104,7 @@ maintainer notes template: the executive summary plus every finding.
 - **Merge state**: clean / behind / blocked (review required) / blocked
   (changes requested) / blocked / unstable / unknown
 - **CI**: copy the `CI` line from `summary.md` (`0 required failing, 0 optional
-  failing, 0 pending`, or `none configured`)
+failing, 0 pending`, or `none configured`)
 - **Local Tests**: not run (not performed by this flow)
 - **Existing Reviews**: who approved or requested changes, or "None"
 - **Coverage**: full diff / N of M files reviewed (list skipped paths)
@@ -116,19 +116,19 @@ maintainer notes template: the executive summary plus every finding.
 
 ## Requirements & Scope
 
-| Checklist Item | Status | Notes |
-|----------------|--------|-------|
-| Issue problem addressed | ✅ / ❌ | How the change solves it |
-| Acceptance criteria met | ✅ / ⚠️ / ❌ | Per-criterion result |
-| PR description accurate | ✅ / ⚠️ | Any claim the diff does not back |
-| Scope compliance | ✅ / ⚠️ | Any unrelated edits |
+| Checklist Item          | Status       | Notes                            |
+| ----------------------- | ------------ | -------------------------------- |
+| Issue problem addressed | ✅ / ❌      | How the change solves it         |
+| Acceptance criteria met | ✅ / ⚠️ / ❌ | Per-criterion result             |
+| PR description accurate | ✅ / ⚠️      | Any claim the diff does not back |
+| Scope compliance        | ✅ / ⚠️      | Any unrelated edits              |
 
 ---
 
 ## Claims validated
 
-| Claim | How checked | Result |
-|-------|-------------|--------|
+| Claim                               | How checked                                                                                    | Result                                                         |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | Claim from the issue or description | Code read, with `path/to/file.ext:line` or `path/to/file.ext:line (base)`, or isolated snippet | Confirmed / False / Unverified — command that would confirm it |
 
 ---
@@ -214,8 +214,8 @@ Verdict: APPROVE / COMMENT / REQUEST CHANGES — one-line reason.
 
 ## Claims validated
 
-| Claim | How checked | Result |
-|-------|-------------|--------|
+| Claim                               | How checked                                                                                    | Result                                                         |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | Claim from the issue or description | Code read, with `path/to/file.ext:line` or `path/to/file.ext:line (base)`, or isolated snippet | Confirmed / False / Unverified — command that would confirm it |
 
 ## 🔁 Sibling defects

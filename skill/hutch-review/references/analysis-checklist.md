@@ -63,11 +63,11 @@ instead of guessing.
 
 Severity is about impact, not effort.
 
-| Severity | Meaning |
-| :--- | :--- |
-| 🚨 Critical | Data loss, security hole, broken behavior, or unhandled breaking change. Must fix before merge. |
-| ⚠️ Warning | Real defect or risk with limited impact: missing edge case, missing test for changed behavior, enforced convention violation, scope creep. Should fix. |
-| 💡 Nitpick | Readability or minor style with no behavioral effect. Optional. |
+| Severity    | Meaning                                                                                                                                                |
+| :---------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🚨 Critical | Data loss, security hole, broken behavior, or unhandled breaking change. Must fix before merge.                                                        |
+| ⚠️ Warning  | Real defect or risk with limited impact: missing edge case, missing test for changed behavior, enforced convention violation, scope creep. Should fix. |
+| 💡 Nitpick  | Readability or minor style with no behavioral effect. Optional.                                                                                        |
 
 ## Rules for findings
 
